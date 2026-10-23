@@ -61,6 +61,23 @@
               <el-icon><Document /></el-icon>
               <span>订单管理</span>
             </el-menu-item>
+            <el-menu-item index="/after-sales">
+              <el-icon><RefreshRight /></el-icon>
+              <span>售后管理</span>
+            </el-menu-item>
+            <el-divider style="margin: 10px 0; border-color: #4a5c6b" />
+            <el-menu-item index="/conversations">
+              <el-icon><ChatLineSquare /></el-icon>
+              <span>客服对话</span>
+            </el-menu-item>
+            <el-menu-item index="/logistics">
+              <el-icon><Van /></el-icon>
+              <span>物流信息</span>
+            </el-menu-item>
+            <el-menu-item index="/user-behavior">
+              <el-icon><TrendCharts /></el-icon>
+              <span>用户行为</span>
+            </el-menu-item>
             <el-divider style="margin: 10px 0; border-color: #4a5c6b" />
             <el-menu-item index="/profile">
               <el-icon><Tools /></el-icon>
@@ -193,7 +210,11 @@ import {
   ShoppingCart,
   User,
   ArrowRight,
-  Tools
+  Tools,
+  RefreshRight,
+  ChatLineSquare,
+  Van,
+  TrendCharts
 } from '@element-plus/icons-vue'
 
 const router = useRouter()

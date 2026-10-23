@@ -1,0 +1,90 @@
+8|已更新商品|None|75.00|50|
+7|测试商品|Electronics|99.99|100|这是一个测试商品
+16|Sony WH-1000XM5|Electronics|2499.00|100|顶级降噪耳机，30小时续航
+17|AirPods Pro 2|Electronics|1899.00|150|主动降噪，空间音频，MagSafe充电
+18|Apple Watch Ultra 2|Electronics|6499.00|35|钛金属表壳，精准双频GPS，100米防水
+19|Nintendo Switch OLED|Electronics|2499.00|80|7英寸OLED屏幕，增强型音频
+36|智能扫地机器人|Electronics|2999.00|40|激光导航，自动集尘，智能规划
+37|空气净化器|Electronics|1599.00|55|HEPA滤网，去除99.97%颗粒物，静音模式
+38|电动牙刷|Electronics|399.00|120|声波震动，5种模式，IPX7防水
+39|咖啡机|Electronics|3499.00|30|全自动意式，一键拿铁，19bar压力
+40|无叶风扇|Electronics|899.00|65|塔式设计，10档风速，.remote控制
+59|Sony WH-1000XM5|Electronics|2499.00|100|顶级降噪耳机，30小时续航
+60|AirPods Pro 2|Electronics|1899.00|150|主动降噪，空间音频，MagSafe充电
+61|Apple Watch Ultra 2|Electronics|6499.00|35|钛金属表壳，精准双频GPS，100米防水
+62|Nintendo Switch OLED|Electronics|2499.00|80|7英寸OLED屏幕，增强型音频
+79|智能扫地机器人|Electronics|2999.00|40|激光导航，自动集尘，智能规划
+80|空气净化器|Electronics|1599.00|55|HEPA滤网，去除99.97%颗粒物，静音模式
+81|电动牙刷|Electronics|399.00|120|声波震动，5种模式，IPX7防水
+82|咖啡机|Electronics|3499.00|30|全自动意式，一键拿铁，19bar压力
+83|无叶风扇|Electronics|899.00|65|塔式设计，10档风速，.remote控制
+41|《深度学习》|Clothing|128.00|80|Ian Goodfellow著，AI领域经典教材
+42|《JavaScript高级编程》|Clothing|99.00|100|前端开发圣经，第4版，全面更新
+43|《Python数据科学》|Clothing|79.00|120|数据科学入门到实践，含大量案例
+44|《系统设计面试》|Clothing|89.00|90|深入剖析系统设计，程序员必读
+84|《深度学习》|Clothing|128.00|80|Ian Goodfellow著，AI领域经典教材
+85|《JavaScript高级编程》|Clothing|99.00|100|前端开发圣经，第4版，全面更新
+86|《Python数据科学》|Clothing|79.00|120|数据科学入门到实践，含大量案例
+87|《系统设计面试》|Clothing|89.00|90|深入剖析系统设计，程序员必读
+45|跑步鞋|Food|599.00|100|缓震科技，透气网面，轻量设计
+46|瑜伽垫|Food|129.00|150|TPE环保材质，6mm加厚，防滑纹理
+47|登山背包|Food|399.00|60|50L大容量，防水面料，人体工学
+48|智能手环|Food|249.00|180|心率监测，睡眠追踪，14天续航
+88|跑步鞋|Food|599.00|100|缓震科技，透气网面，轻量设计
+89|瑜伽垫|Food|129.00|150|TPE环保材质，6mm加厚，防滑纹理
+90|登山背包|Food|399.00|60|50L大容量，防水面料，人体工学
+91|智能手环|Food|249.00|180|心率监测，睡眠追踪，14天续航
+1|iPhone 15 Pro|MobilePhone|7999.00|100|Apple flagship phone with A17 Pro chip
+10|iPhone 15 Pro Max|MobilePhone|9999.00|50|Apple 最新旗舰手机，A17 Pro 芯片，钛金属设计
+11|Samsung Galaxy S24 Ultra|MobilePhone|8999.00|60|三星旗舰手机，S Pen，2亿像素相机
+12|Huawei Mate 60 Pro|MobilePhone|7999.00|40|华为旗舰手机，麒麟9000S，卫星通信
+53|iPhone 15 Pro Max|MobilePhone|9999.00|48|Apple 最新旗舰手机，A17 Pro 芯片，钛金属设计
+54|Samsung Galaxy S24 Ultra|MobilePhone|8999.00|60|三星旗舰手机，S Pen，2亿像素相机
+55|Huawei Mate 60 Pro|MobilePhone|7999.00|40|华为旗舰手机，麒麟9000S，卫星通信
+2|MacBook Pro 14|Laptop|14999.00|50|M3 Pro chip professional laptop
+13|MacBook Pro 16|Laptop|24999.00|30|M3 Max 芯片，专业级笔记本电脑
+14|Dell XPS 15|Laptop|15999.00|25|英特尔 i9，32GB RAM，OLED 屏幕
+56|MacBook Pro 16|Laptop|24999.00|30|M3 Max 芯片，专业级笔记本电脑
+57|Dell XPS 15|Laptop|15999.00|25|英特尔 i9，32GB RAM，OLED 屏幕
+3|iPad Air|Tablet|4799.00|80|Lightweight and portable tablet
+15|iPad Pro 12.9|Tablet|8999.00|45|M2 芯片，Liquid Retina XDR 显示屏
+58|iPad Pro 12.9|Tablet|8999.00|45|M2 芯片，Liquid Retina XDR 显示屏
+4|Men T-Shirt|MenClothing|99.00|500|Pure cotton comfortable t-shirt
+20|男士商务西装|MenClothing|1299.00|60|意大利进口面料，修身剪裁，商务必备
+22|男士休闲夹克|MenClothing|599.00|80|春秋款，防风面料，多口袋设计
+24|运动T恤|MenClothing|129.00|200|速干面料，透气排汗，多色可选
+27|运动短裤|MenClothing|99.00|180|速干透气，弹性腰头，多口袋
+63|男士商务西装|MenClothing|1299.00|60|意大利进口面料，修身剪裁，商务必备
+65|男士休闲夹克|MenClothing|599.00|80|春秋款，防风面料，多口袋设计
+67|运动T恤|MenClothing|129.00|200|速干面料，透气排汗，多色可选
+70|运动短裤|MenClothing|99.00|180|速干透气，弹性腰头，多口袋
+5|Women Dress|WomenClothing|298.00|300|Summer new dress
+21|女士连衣裙|WomenClothing|399.00|120|夏季新款，碎花图案，A字裙摆
+23|女士牛仔裤|WomenClothing|299.00|150|高腰修身，弹力面料，经典蓝色
+25|羽绒服|WomenClothing|899.00|70|90%白鸭绒，防风保暖，轻便收纳
+26|真丝衬衫|WomenClothing|499.00|50|100%桑蚕丝，柔软舒适，商务休闲
+64|女士连衣裙|WomenClothing|399.00|120|夏季新款，碎花图案，A字裙摆
+66|女士牛仔裤|WomenClothing|299.00|150|高腰修身，弹力面料，经典蓝色
+68|羽绒服|WomenClothing|899.00|70|90%白鸭绒，防风保暖，轻便收纳
+69|真丝衬衫|WomenClothing|499.00|50|100%桑蚕丝，柔软舒适，商务休闲
+6|Nut Gift Box|Snacks|128.00|200|Selected nut snack gift pack
+28|进口蓝莓|Snacks|59.90|200|智利进口，新鲜大果，125g*4盒
+29|有机牛奶|Snacks|89.00|150|新西兰进口，全脂纯牛奶，1L*6盒
+30|坚果礼盒|Snacks|168.00|100|精选6种坚果，年货礼盒装，1000g
+31|进口牛排|Snacks|299.00|80|澳洲安格斯，原切西冷，200g*4片
+32|有机鸡蛋|Snacks|49.90|120|散养土鸡蛋，30枚装，营养健康
+33|进口巧克力|Snacks|199.00|90|比利时手工巧克力，礼盒装，24颗
+34|新鲜三文鱼|Snacks|158.00|60|挪威进口，冰鲜三文鱼，500g
+35|有机蔬菜礼盒|Snacks|79.00|100|时令蔬菜，8种新鲜蔬菜，3kg
+71|进口蓝莓|Snacks|59.90|200|智利进口，新鲜大果，125g*4盒
+72|有机牛奶|Snacks|89.00|150|新西兰进口，全脂纯牛奶，1L*6盒
+73|坚果礼盒|Snacks|168.00|100|精选6种坚果，年货礼盒装，1000g
+74|进口牛排|Snacks|299.00|80|澳洲安格斯，原切西冷，200g*4片
+75|有机鸡蛋|Snacks|49.90|120|散养土鸡蛋，30枚装，营养健康
+76|进口巧克力|Snacks|199.00|90|比利时手工巧克力，礼盒装，24颗
+77|新鲜三文鱼|Snacks|158.00|60|挪威进口，冰鲜三文鱼，500g
+78|有机蔬菜礼盒|Snacks|79.00|100|时令蔬菜，8种新鲜蔬菜，3kg
+92|精华液|BeautyCare|299.00|90|玻尿酸精华，深层补水，30ml
+93|面膜套装|BeautyCare|159.00|120|补水面膜，20片装，温和配方
+94|防晒霜|BeautyCare|189.00|100|SPF50+ PA++++，清爽不油腻，50ml
+95|口红套装|BeautyCare|399.00|70|丝绒质地，4色套装，持久显色

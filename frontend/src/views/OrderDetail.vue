@@ -104,10 +104,24 @@
         <el-button @click="$router.push('/orders')">返回订单列表</el-button>
         <el-button
           v-if="order.status === 'pending_payment'"
+          type="primary"
+          @click="handlePay"
+        >
+          去支付
+        </el-button>
+        <el-button
+          v-if="order.status === 'pending_payment'"
           type="danger"
           @click="handleCancel"
         >
           取消订单
+        </el-button>
+        <el-button
+          v-if="['paid', 'shipped', 'delivered', 'completed'].includes(order.status)"
+          type="warning"
+          @click="$router.push('/after-sales')"
+        >
+          申请售后
         </el-button>
       </div>
     </el-card>
@@ -179,6 +193,11 @@ const getStepActive = (status) => {
     cancelled: 0
   }
   return stepMap[status] || 0
+}
+
+// 去支付
+const handlePay = () => {
+  router.push(`/payments/${order.value.id}`)
 }
 
 // 取消订单

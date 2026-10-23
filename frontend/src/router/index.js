@@ -55,6 +55,31 @@ const routes = [
     component: () => import('@/views/Checkout.vue')
   },
   {
+    path: '/payments/:orderId',
+    name: 'Payment',
+    component: () => import('@/views/Payment.vue')
+  },
+  {
+    path: '/after-sales',
+    name: 'AfterSales',
+    component: () => import('@/views/AfterSales.vue')
+  },
+  {
+    path: '/conversations',
+    name: 'Conversations',
+    component: () => import('@/views/Conversations.vue')
+  },
+  {
+    path: '/logistics',
+    name: 'Logistics',
+    component: () => import('@/views/Logistics.vue')
+  },
+  {
+    path: '/user-behavior',
+    name: 'UserBehavior',
+    component: () => import('@/views/UserBehavior.vue')
+  },
+  {
     path: '/knowledge',
     name: 'Knowledge',
     component: () => import('@/views/Knowledge.vue')

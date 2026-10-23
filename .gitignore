@@ -31,6 +31,9 @@ build/
 *.log
 logs/
 
+# PID files
+.pids/
+
 # Database
 *.db
 *.sqlite
