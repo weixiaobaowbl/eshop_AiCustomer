@@ -3,7 +3,7 @@
     <el-card class="login-card" shadow="hover">
       <template #header>
         <div class="card-header">
-          <h2>智能客服平台</h2>
+          <h2>电商平台</h2>
           <p>欢迎登录</p>
         </div>
       </template>

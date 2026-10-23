@@ -1,6 +1,6 @@
-# 智能客服平台 - 后端
+# 电商平台 - 后端
 
-基于 FastAPI + LangChain 的智能客服平台后端系统。
+基于 FastAPI + LangChain 的电商平台后端系统。
 
 ## 技术栈
 

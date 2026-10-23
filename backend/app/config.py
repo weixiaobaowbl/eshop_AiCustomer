@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     """应用配置"""
 
     # 应用配置
-    APP_NAME: str = "智能客服平台"
+    APP_NAME: str = "电商平台"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
 

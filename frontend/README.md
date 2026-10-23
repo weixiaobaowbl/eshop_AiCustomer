@@ -1,6 +1,6 @@
-# 智能客服平台 - 前端
+# 电商平台 - 前端
 
-基于 Vue 3 + Element Plus 的智能客服平台前端系统。
+基于 Vue 3 + Element Plus 的电商平台前端系统。
 
 ## 技术栈
 
@@ -159,7 +159,7 @@ const request = axios.create({
 
 ```env
 VITE_API_BASE_URL=http://localhost:8000/api
-VITE_APP_TITLE=智能客服平台
+VITE_APP_TITLE=电商平台
 ```
 
 ## 开发规范

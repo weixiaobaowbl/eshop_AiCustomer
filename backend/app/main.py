@@ -12,8 +12,8 @@ from app.api import auth, users, products, orders, dashboard, knowledge, payment
 
 # 创建 FastAPI 应用
 app = FastAPI(
-    title="智能客服平台 API",
-    description="电商业务平台 + 智能客服 Agent 系统",
+    title="电商平台 API",
+    description="全栈电商业务平台 + 智能客服 Agent 系统",
     version="1.0.0"
 )
 
@@ -60,7 +60,7 @@ async def startup_event():
 async def root():
     """根路径"""
     return {
-        "message": "欢迎使用智能客服平台 API",
+        "message": "欢迎使用电商平台 API",
         "version": "1.0.0",
         "status": "running"
     }

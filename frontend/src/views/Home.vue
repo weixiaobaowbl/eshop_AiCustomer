@@ -6,7 +6,7 @@
         <div class="header-content">
           <div class="logo">
             <el-icon :size="28" color="#409EFF"><Service /></el-icon>
-            <h1>智能客服平台</h1>
+            <h1>电商平台</h1>
           </div>
           <div class="user-info">
             <el-badge :value="cartCount" :hidden="cartCount === 0" class="cart-badge">
@@ -103,7 +103,7 @@
         <el-main class="main-content">
           <div class="welcome-section">
             <h2>欢迎回来，{{ userStore.userInfo?.nickname || userStore.userInfo?.username }}！</h2>
-            <p>这是一个集成电商业务和智能客服的综合平台</p>
+            <p>这是一个集全电商业务、数据分析、智能客服于一体的综合平台</p>
           </div>
 
           <!-- 统计卡片 -->

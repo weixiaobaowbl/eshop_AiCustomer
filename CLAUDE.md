@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-智能客服平台 - 电商业务平台 + 智能客服 Agent 系统
+电商平台 - 全栈电商业务平台 + 智能客服 Agent 系统
 
-A full-stack e-commerce platform with intelligent customer service capabilities, including product management, order management, user management, and a multi-agent customer service system powered by LangChain and LangGraph.
+A full-stack e-commerce data center platform with intelligent customer service capabilities, including product management, order management, user management, payment, after-sales, logistics tracking, user behavior analytics, and a multi-agent customer service system powered by LangChain and LangGraph.
 
 ## Architecture
 
