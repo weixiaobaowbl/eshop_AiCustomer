@@ -122,7 +122,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getOrder } from '@/api/orders'
-import { createPayment, confirmPayment } from '@/api/payments'
+import { createPayment, confirmPayment, getPaymentByOrder } from '@/api/payments'
 
 const route = useRoute()
 const router = useRouter()
@@ -176,7 +176,6 @@ const handlePay = async () => {
       paymentId = createRes.id
     } catch (e) {
       // 如果已存在支付记录，获取已有记录
-      const { getPaymentByOrder } = await import('@/api/payments')
       const existingPayment = await getPaymentByOrder(orderId.value)
       paymentId = existingPayment.id
     }

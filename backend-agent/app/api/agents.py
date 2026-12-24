@@ -1,0 +1,320 @@
+"""
+Agent 多轮对话、SSE 流式输出、配置管理与单 Agent 测试 API（端口 8001）
+"""
+import json
+import time
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.agents.router import router_agent
+from app.core import memory_manager, monitor
+from app.core.agent_config import agent_config_store
+from app.core.rag_engine import rag_engine
+from app.core.tool_registry import tool_registry
+from app.database import get_db
+from app.utils.auth import get_current_user, get_optional_user
+from app.utils.response import success_response
+
+router = APIRouter()
+
+
+class AgentChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    conversation_id: Optional[int] = None
+    agent_type: Optional[str] = Field(None, pattern="^(presales|aftersales|techsupport)$")
+
+
+class IntentRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    previous_agent: Optional[str] = None
+
+
+class AgentConfigUpdateRequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=60)
+    description: Optional[str] = Field(None, max_length=300)
+    system_prompt: Optional[str] = Field(None, min_length=1, max_length=2000)
+    knowledge_base_id: Optional[str] = None
+    tools: Optional[List[str]] = None
+    temperature: Optional[float] = Field(None, ge=0.0, le=1.5)
+    max_tokens: Optional[int] = Field(None, ge=128, le=4096)
+    top_k: Optional[int] = Field(None, ge=1, le=20)
+    threshold: Optional[float] = Field(None, ge=0.0, le=1.0)
+    enabled: Optional[bool] = None
+
+
+class AgentTestRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+
+
+def _format_sse(event: str, data: object) -> str:
+    payload = json.dumps(data, ensure_ascii=False)
+    return f"event: {event}\ndata: {payload}\n\n"
+
+
+def _resolve_conversation(db: Session, payload: AgentChatRequest, user_id: int):
+    if payload.conversation_id is not None:
+        conversation = memory_manager.get_user_conversation(db, payload.conversation_id, user_id)
+        if not conversation:
+            raise HTTPException(status_code=404, detail="会话不存在")
+        return conversation
+    return memory_manager.create_conversation(
+        db, user_id=user_id, agent_type=payload.agent_type or "presales"
+    )
+
+
+@router.post("/chat", summary="智能客服多轮对话（非流式）")
+async def agent_chat(
+    payload: AgentChatRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    started = time.perf_counter()
+    user_id = current_user["user_id"]
+    username = current_user["username"]
+    token = current_user["token"]
+
+    conversation = _resolve_conversation(db, payload, user_id)
+    history = memory_manager.load_history_for_llm(db, conversation.id)
+    previous_agent = conversation.agent_type if history else None
+
+    try:
+        result = await router_agent.route_and_handle(
+            message=payload.message,
+            history=history,
+            token=token,
+            preferred_agent=payload.agent_type,
+            previous_agent=previous_agent,
+        )
+    except Exception as exc:
+        elapsed = int((time.perf_counter() - started) * 1000)
+        monitor.record_call_log(
+            db, log_type="chat", endpoint="/api/agents/chat", latency_ms=elapsed,
+            agent_type=payload.agent_type, user_id=user_id, status="error",
+            query_preview=payload.message, error_message=str(exc),
+        )
+        raise HTTPException(status_code=500, detail=f"Agent 处理失败: {exc}")
+
+    user_msg, agent_msg = memory_manager.append_turn(
+        db=db,
+        conversation=conversation,
+        user_name=username,
+        user_message=payload.message,
+        agent_result=result,
+    )
+    elapsed = int((time.perf_counter() - started) * 1000)
+    monitor.record_call_log(
+        db,
+        log_type="chat",
+        endpoint="/api/agents/chat",
+        latency_ms=elapsed,
+        agent_type=result["agent_type"],
+        user_id=user_id,
+        mode=result["mode"],
+        status="success",
+        tool_calls_count=len(result["tool_calls"]),
+        sources_count=len(result["sources"]),
+        query_preview=payload.message,
+    )
+
+    return success_response(data={
+        "conversation_id": conversation.id,
+        "conversation_no": conversation.conversation_no,
+        "topic": conversation.topic,
+        "status": conversation.status,
+        "user_message_id": user_msg.id,
+        "agent_message_id": agent_msg.id,
+        "reply": result["reply"],
+        "agent_type": result["agent_type"],
+        "agent_name": result["agent_name"],
+        "routing": result["routing"],
+        "sources": result["sources"],
+        "tool_calls": result["tool_calls"],
+        "mode": result["mode"],
+        "latency_ms": elapsed,
+    })
+
+
+@router.post("/chat/stream", summary="智能客服多轮对话（SSE 流式输出）")
+async def agent_chat_stream(
+    payload: AgentChatRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    started = time.perf_counter()
+    user_id = current_user["user_id"]
+    username = current_user["username"]
+    token = current_user["token"]
+
+    conversation = _resolve_conversation(db, payload, user_id)
+    history = memory_manager.load_history_for_llm(db, conversation.id)
+    previous_agent = conversation.agent_type if history else None
+
+    async def event_generator():
+        final_result = None
+        try:
+            async for evt in router_agent.route_and_stream(
+                message=payload.message,
+                history=history,
+                token=token,
+                preferred_agent=payload.agent_type,
+                previous_agent=previous_agent,
+            ):
+                evt_type = evt["event"]
+                if evt_type == "meta":
+                    meta = {
+                        **evt["data"],
+                        "conversation_id": conversation.id,
+                        "conversation_no": conversation.conversation_no,
+                    }
+                    yield _format_sse("meta", meta)
+                elif evt_type in ("sources", "tool_calls"):
+                    yield _format_sse(evt_type, evt["data"])
+                elif evt_type == "delta":
+                    yield _format_sse("delta", {"text": evt["data"]})
+                elif evt_type == "result":
+                    final_result = evt["data"]
+
+            if final_result is not None:
+                user_msg, agent_msg = memory_manager.append_turn(
+                    db=db,
+                    conversation=conversation,
+                    user_name=username,
+                    user_message=payload.message,
+                    agent_result=final_result,
+                )
+                elapsed = int((time.perf_counter() - started) * 1000)
+                monitor.record_call_log(
+                    db,
+                    log_type="chat",
+                    endpoint="/api/agents/chat/stream",
+                    latency_ms=elapsed,
+                    agent_type=final_result["agent_type"],
+                    user_id=user_id,
+                    mode=final_result["mode"],
+                    status="success",
+                    tool_calls_count=len(final_result["tool_calls"]),
+                    sources_count=len(final_result["sources"]),
+                    query_preview=payload.message,
+                )
+                yield _format_sse("done", {
+                    "conversation_id": conversation.id,
+                    "conversation_no": conversation.conversation_no,
+                    "topic": conversation.topic,
+                    "status": conversation.status,
+                    "user_message_id": user_msg.id,
+                    "agent_message_id": agent_msg.id,
+                    "agent_type": final_result["agent_type"],
+                    "agent_name": final_result["agent_name"],
+                    "mode": final_result["mode"],
+                    "latency_ms": elapsed,
+                })
+        except Exception as exc:
+            elapsed = int((time.perf_counter() - started) * 1000)
+            monitor.record_call_log(
+                db, log_type="chat", endpoint="/api/agents/chat/stream", latency_ms=elapsed,
+                agent_type=payload.agent_type, user_id=user_id, status="error",
+                query_preview=payload.message, error_message=str(exc),
+            )
+            yield _format_sse("error", {"message": str(exc)})
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/intent", summary="意图识别测试")
+async def detect_intent(payload: IntentRequest, db: Session = Depends(get_db)):
+    started = time.perf_counter()
+    result = await router_agent.classify_intent(
+        message=payload.message,
+        previous_agent=payload.previous_agent,
+    )
+    elapsed = int((time.perf_counter() - started) * 1000)
+    monitor.record_call_log(
+        db,
+        log_type="intent",
+        endpoint="/api/agents/intent",
+        latency_ms=elapsed,
+        agent_type=result["intent"],
+        mode=result["mode"],
+        query_preview=payload.message,
+    )
+    return success_response(data={**result, "latency_ms": elapsed})
+
+
+@router.get("/list", summary="获取 Agent 列表及动态配置")
+async def list_agents():
+    return success_response(data=router_agent.list_agents())
+
+
+@router.put("/{agent_type}", summary="更新指定 Agent 的配置并实时生效")
+async def update_agent_config(agent_type: str, payload: AgentConfigUpdateRequest):
+    if agent_type not in router_agent.agents:
+        raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
+
+    updates = payload.model_dump(exclude_unset=True)
+    if "knowledge_base_id" in updates and updates["knowledge_base_id"]:
+        if updates["knowledge_base_id"] not in rag_engine.knowledge_bases:
+            raise HTTPException(status_code=400, detail="指定的知识库不存在")
+
+    if "tools" in updates and updates["tools"] is not None:
+        registered = {t["name"] for t in tool_registry.list_tools()}
+        invalid = [t for t in updates["tools"] if t not in registered]
+        if invalid:
+            raise HTTPException(status_code=400, detail=f"包含未注册的工具: {', '.join(invalid)}")
+
+    updated = agent_config_store.update(agent_type, updates)
+    return success_response(data=updated, message="Agent 配置已更新并实时生效")
+
+
+@router.post("/{agent_type}/reset", summary="恢复指定 Agent 的默认配置")
+async def reset_agent_config(agent_type: str):
+    if agent_type not in router_agent.agents:
+        raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
+    restored = agent_config_store.reset(agent_type)
+    return success_response(data=restored, message="已恢复默认配置")
+
+
+@router.post("/{agent_type}/test", summary="单独测试指定 Agent")
+async def test_single_agent(
+    agent_type: str,
+    payload: AgentTestRequest,
+    current_user: Optional[dict] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    if agent_type not in router_agent.agents:
+        raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
+
+    started = time.perf_counter()
+    token = current_user["token"] if current_user else None
+    user_id = current_user["user_id"] if current_user else None
+
+    result = await router_agent.agents[agent_type].handle(
+        message=payload.message,
+        history=[],
+        token=token,
+    )
+    elapsed = int((time.perf_counter() - started) * 1000)
+    monitor.record_call_log(
+        db,
+        log_type="test",
+        endpoint=f"/api/agents/{agent_type}/test",
+        latency_ms=elapsed,
+        agent_type=agent_type,
+        user_id=user_id,
+        mode=result["mode"],
+        tool_calls_count=len(result["tool_calls"]),
+        sources_count=len(result["sources"]),
+        query_preview=payload.message,
+    )
+    return success_response(data={**result, "latency_ms": elapsed})
+
+
+@router.get("/tools", summary="获取已注册的 Agent 工具列表")
+async def list_tools(agent_type: Optional[str] = None):
+    return success_response(data=tool_registry.list_tools(agent_type))

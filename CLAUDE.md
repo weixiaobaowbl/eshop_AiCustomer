@@ -21,17 +21,23 @@
 
 **目录结构**:
 ```
-backend/app/
-├── api/           # API 路由（auth, products, orders, users, dashboard, knowledge）
-├── models/        # SQLAlchemy 数据模型
-├── services/      # 业务逻辑（knowledge_service）
-├── agents/        # LangChain 智能体（presales, aftersales, techsupport, router）
-├── core/          # 核心服务（rag_engine, agent_router, memory_manager）
-├── tools/         # Agent 工具（商品、订单、工单操作）
-├── utils/         # 工具函数（安全、响应格式化）
-├── main.py        # FastAPI 入口文件
-├── config.py      # Pydantic 配置
-└── database.py    # 数据库连接与会话管理
+backend/app/          # 电商业务平台后端（Port 8000）
+├── api/              # API 路由（auth, products, orders, users, payments, logistics, after_sales, conversations, user_behavior, dashboard）
+├── models/           # SQLAlchemy 数据模型
+├── utils/            # 工具函数（安全、响应格式化）
+├── main.py           # FastAPI 入口文件
+├── config.py         # Pydantic 配置
+└── database.py       # 数据库连接与会话管理
+
+backend-agent/app/    # 智能客服 Agent 服务（Port 8001）
+├── api/              # API 路由（knowledge, agents, conversations, monitor）
+├── agents/           # LangGraph 路由与专业 Agent（router, base, presales, aftersales, techsupport）
+├── core/             # 核心引擎（rag_engine/ChromaDB, embedding, llm_client, agent_config, tool_registry, memory_manager, monitor）
+├── tools/            # LangChain StructuredTool 业务工具（eshop_tools）
+├── utils/            # JWT 鉴权与统一响应
+├── main.py           # FastAPI 入口文件
+├── config.py         # Pydantic 配置
+└── database.py       # 对话与监控日志模型
 ```
 
 ### 前端 (Vue 3)
@@ -121,9 +127,8 @@ mysql -u root -p123456 shop < database/sample_data.sql
 ## 访问地址
 
 - 前端: http://localhost:5173（或 5174/5175）
-- 后端 API: http://localhost:8000
-- API 文档（Swagger）: http://localhost:8000/docs
-- API 文档（ReDoc）: http://localhost:8000/redoc
+- 电商平台后端 API: http://localhost:8000（Swagger: http://localhost:8000/docs）
+- 智能客服 Agent API: http://localhost:8001（Swagger: http://localhost:8001/docs）
 
 ## 测试账号
 

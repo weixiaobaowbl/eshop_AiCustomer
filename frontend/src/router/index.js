@@ -117,22 +117,18 @@ const router = createRouter({
 })
 
 // 路由守卫：检查登录状态
-router.beforeEach((to, from, next) => {
+router.beforeEach((to) => {
   const token = localStorage.getItem('token')
 
   // 如果访问登录页或注册页，且已登录，直接跳转到首页
   if ((to.path === '/login' || to.path === '/register') && token) {
-    next('/')
-    return
+    return '/'
   }
 
   // 如果访问非登录页和非注册页，且未登录，跳转到登录页
   if (to.path !== '/login' && to.path !== '/register' && !token) {
-    next('/login')
-    return
+    return '/login'
   }
-
-  next()
 })
 
 export default router

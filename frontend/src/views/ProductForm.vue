@@ -48,8 +48,8 @@
 
         <el-form-item label="商品状态" prop="status">
           <el-radio-group v-model="form.status">
-            <el-radio label="active">上架</el-radio>
-            <el-radio label="inactive">下架</el-radio>
+            <el-radio value="active">上架</el-radio>
+            <el-radio value="inactive">下架</el-radio>
           </el-radio-group>
         </el-form-item>
 

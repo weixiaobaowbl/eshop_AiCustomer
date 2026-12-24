@@ -38,6 +38,10 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
+chroma_db/
+backend-agent/chroma_db/
+backend-agent/agent_configs.json
+
 
 # Testing
 .coverage

@@ -24,22 +24,15 @@ if ! command -v mysql &> /dev/null; then
     exit 1
 fi
 
-# 步骤1: 初始化表结构
-echo "步骤 1/2: 初始化数据库表结构..."
-echo "Step 1/2: Initializing database schema..."
-mysql -u "$DB_USER" -p"$DB_PASS" < database/init_shop.sql
-echo "✓ 表结构创建完成"
-echo ""
-
-# 步骤2: 导入示例数据
-echo "步骤 2/2: 导入示例数据..."
-echo "Step 2/2: Importing sample data..."
-
-if [ -f "database/sample_data.sql" ]; then
-    echo "  导入 sample_data.sql..."
-    mysql -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < "database/sample_data.sql"
+# 步骤1: 初始化并导入数据库
+if [ -f "database/shop.sql" ]; then
+    echo "步骤 1/1: 导入完整数据库脚本 database/shop.sql..."
+    mysql -u "$DB_USER" -p"$DB_PASS" --default-character-set=utf8mb4 < "database/shop.sql"
+    echo "✓ 完整数据库导入完成"
 else
-    echo "  跳过示例数据 (文件不存在)"
+    echo "步骤 1/2: 初始化数据库表结构..."
+    mysql -u "$DB_USER" -p"$DB_PASS" --default-character-set=utf8mb4 < database/init_shop.sql
+    echo "✓ 表结构创建完成"
 fi
 
 echo ""

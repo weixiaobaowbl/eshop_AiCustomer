@@ -10,13 +10,13 @@
       <!-- 订单状态筛选 -->
       <div class="filter-bar">
         <el-radio-group v-model="statusFilter" @change="loadOrders">
-          <el-radio-button label="">全部</el-radio-button>
-          <el-radio-button label="pending_payment">待支付</el-radio-button>
-          <el-radio-button label="paid">已支付</el-radio-button>
-          <el-radio-button label="shipped">已发货</el-radio-button>
-          <el-radio-button label="delivered">已送达</el-radio-button>
-          <el-radio-button label="completed">已完成</el-radio-button>
-          <el-radio-button label="cancelled">已取消</el-radio-button>
+          <el-radio-button value="">全部</el-radio-button>
+          <el-radio-button value="pending_payment">待支付</el-radio-button>
+          <el-radio-button value="paid">已支付</el-radio-button>
+          <el-radio-button value="shipped">已发货</el-radio-button>
+          <el-radio-button value="delivered">已送达</el-radio-button>
+          <el-radio-button value="completed">已完成</el-radio-button>
+          <el-radio-button value="cancelled">已取消</el-radio-button>
         </el-radio-group>
       </div>
 

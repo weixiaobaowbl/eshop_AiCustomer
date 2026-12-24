@@ -10,18 +10,18 @@
       <!-- 筛选栏 -->
       <div class="filter-bar">
         <el-radio-group v-model="typeFilter" @change="loadAfterSales" style="margin-right: 16px">
-          <el-radio-button label="">全部类型</el-radio-button>
-          <el-radio-button label="return_refund">退货退款</el-radio-button>
-          <el-radio-button label="exchange">换货</el-radio-button>
+          <el-radio-button value="">全部类型</el-radio-button>
+          <el-radio-button value="return_refund">退货退款</el-radio-button>
+          <el-radio-button value="exchange">换货</el-radio-button>
         </el-radio-group>
         <el-radio-group v-model="statusFilter" @change="loadAfterSales">
-          <el-radio-button label="">全部状态</el-radio-button>
-          <el-radio-button label="pending">待处理</el-radio-button>
-          <el-radio-button label="processing">处理中</el-radio-button>
-          <el-radio-button label="approved">已通过</el-radio-button>
-          <el-radio-button label="rejected">已拒绝</el-radio-button>
-          <el-radio-button label="completed">已完成</el-radio-button>
-          <el-radio-button label="cancelled">已取消</el-radio-button>
+          <el-radio-button value="">全部状态</el-radio-button>
+          <el-radio-button value="pending">待处理</el-radio-button>
+          <el-radio-button value="processing">处理中</el-radio-button>
+          <el-radio-button value="approved">已通过</el-radio-button>
+          <el-radio-button value="rejected">已拒绝</el-radio-button>
+          <el-radio-button value="completed">已完成</el-radio-button>
+          <el-radio-button value="cancelled">已取消</el-radio-button>
         </el-radio-group>
       </div>
 

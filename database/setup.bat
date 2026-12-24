@@ -27,28 +27,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM 步骤1: 初始化表结构
-echo 步骤 1/2: 初始化数据库表结构...
-echo Step 1/2: Initializing database schema...
-mysql -u %DB_USER% -p%DB_PASS% < database\init_shop.sql
-if errorlevel 1 (
-    echo 错误: 表结构初始化失败
-    echo Error: Schema initialization failed
-    pause
-    exit /b 1
-)
-echo √ 表结构创建完成
-echo.
-
-REM 步骤2: 导入示例数据
-echo 步骤 2/2: 导入示例数据...
-echo Step 2/2: Importing sample data...
-
-if exist "database\sample_data.sql" (
-    echo   导入 sample_data.sql...
-    mysql -u %DB_USER% -p%DB_PASS% %DB_NAME% < "database\sample_data.sql"
+REM 步骤1: 初始化并导入数据库
+if exist "database\shop.sql" (
+    echo 步骤 1/1: 导入完整数据库脚本 database\shop.sql...
+    mysql -u %DB_USER% -p%DB_PASS% --default-character-set=utf8mb4 < "database\shop.sql"
+    if errorlevel 1 (
+        echo 错误: shop.sql 导入失败
+        pause
+        exit /b 1
+    )
+    echo √ 完整数据库导入完成
 ) else (
-    echo   跳过示例数据 (文件不存在^)
+    echo 步骤 1/2: 初始化数据库表结构...
+    mysql -u %DB_USER% -p%DB_PASS% --default-character-set=utf8mb4 < database\init_shop.sql
+    if errorlevel 1 (
+        echo 错误: 表结构初始化失败
+        pause
+        exit /b 1
+    )
+    echo √ 表结构创建完成
 )
 
 echo.

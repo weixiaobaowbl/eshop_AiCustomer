@@ -112,7 +112,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         user=user_data
     )
 
-    return success_response(data=login_data.dict(), message="登录成功")
+    return success_response(data=login_data.model_dump(), message="登录成功")
 
 
 @router.post("/register")
@@ -170,7 +170,7 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
         avatar=new_user.avatar
     )
 
-    return success_response(data=user_data.dict(), message="注册成功")
+    return success_response(data=user_data.model_dump(), message="注册成功")
 
 
 @router.get("/info")
@@ -201,4 +201,4 @@ def get_user_info(current_user: dict = Depends(get_current_user), db: Session = 
         avatar=user.avatar
     )
 
-    return success_response(data=user_data.dict(), message="获取成功")
+    return success_response(data=user_data.model_dump(), message="获取成功")

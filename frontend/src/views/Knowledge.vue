@@ -1,437 +1,451 @@
 <template>
   <div class="knowledge-container">
-    <!-- 知识库列表页面 -->
-    <div v-if="currentView === 'list'" class="knowledge-list">
+    <!-- 知识库列表视图 -->
+    <div v-if="currentView === 'list'">
       <div class="page-header">
-        <h2>📚 知识库管理</h2>
+        <div class="header-left">
+          <el-button @click="$router.push('/')" icon="ArrowLeft">返回首页</el-button>
+          <h2>📚 知识库管理</h2>
+        </div>
+        <div class="header-actions">
+          <el-button type="success" @click="openTestDialog(null)">全局检索 / 问答</el-button>
+          <el-button type="primary" @click="openKbDialog()">新建知识库</el-button>
+        </div>
       </div>
 
-      <!-- 搜索栏 -->
       <div class="search-bar">
         <el-input
           v-model="searchQuery"
-          placeholder="搜索知识库..."
+          placeholder="搜索知识库名称或描述..."
           prefix-icon="Search"
           clearable
-          @input="filterKnowledgeBases"
         />
       </div>
 
-      <!-- 知识库卡片列表 -->
       <div class="knowledge-cards">
-        <div
-          v-for="kb in filteredKnowledgeBases"
-          :key="kb.id"
-          class="knowledge-card"
-        >
+        <div v-for="kb in filteredKnowledgeBases" :key="kb.id" class="knowledge-card">
           <div class="card-header">
-            <div class="card-icon">
-              <span v-if="kb.type === 'product'">📱</span>
-              <span v-else-if="kb.type === 'aftersales'">🔧</span>
-              <span v-else-if="kb.type === 'technical'">💻</span>
-              <span v-else>📚</span>
-            </div>
+            <div class="card-icon">{{ kbIcon(kb.type) }}</div>
             <div class="card-title">
               <h3>{{ kb.name }}</h3>
-              <span class="doc-count">文档: {{ kb.document_count }} 个</span>
+              <span class="doc-count">文档: {{ kb.document_count }} 个 · 分块: {{ kb.total_chunks }}</span>
             </div>
           </div>
 
           <div class="card-body">
-            <p class="description">{{ kb.description }}</p>
+            <p class="description">{{ kb.description || '暂无描述' }}</p>
             <div class="meta-info">
-              <span>创建时间: {{ kb.created_at }}</span>
-              <span>最后更新: {{ kb.updated_at }}</span>
+              <span>ID: {{ kb.id }} · 占用: {{ formatFileSize(kb.storage_bytes || 0) }}</span>
+              <span>更新于: {{ kb.updated_at }}</span>
             </div>
           </div>
 
           <div class="card-footer">
-            <el-button type="primary" size="small" @click="viewDocuments(kb.id)">
-              查看文档
-            </el-button>
-            <el-button type="success" size="small" @click="openSearchTest(kb.id)">
-              检索测试
-            </el-button>
+            <el-button type="primary" size="small" @click="viewDocuments(kb)">查看文档</el-button>
+            <el-button type="success" size="small" @click="openTestDialog(kb)">检索/问答</el-button>
+            <el-button size="small" @click="openKbDialog(kb)">编辑</el-button>
+            <el-button type="danger" size="small" plain @click="handleDeleteKb(kb)">删除</el-button>
           </div>
         </div>
       </div>
 
-      <!-- 统计信息 -->
-      <div class="stats-section">
-        <el-card>
+      <el-card class="stats-section">
+        <div class="stats-header">
           <h3>统计信息</h3>
-          <div class="stats-grid">
-            <div class="stat-item">
-              <div class="stat-value">{{ stats.knowledge_base_count }}</div>
-              <div class="stat-label">知识库总数</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-value">{{ stats.total_documents }}</div>
-              <div class="stat-label">文档总数</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-value">{{ stats.total_chunks_file }}</div>
-              <div class="stat-label">总块数</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-value">{{ stats.total_chunks_db }}</div>
-              <div class="stat-label">向量块数</div>
-            </div>
+          <el-tag size="small" type="info">
+            存储: {{ stats.vector_store || 'chromadb' }} · 向量: {{ stats.embedding_mode }} · LLM: {{ stats.llm_configured ? 'DeepSeek 已配置' : '本地降级模式' }}
+          </el-tag>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.knowledge_base_count }}</div>
+            <div class="stat-label">知识库总数</div>
           </div>
-        </el-card>
-      </div>
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.total_documents }}</div>
+            <div class="stat-label">文档总数</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value">{{ stats.total_chunks_db }}</div>
+            <div class="stat-label">向量块数</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value">{{ formatFileSize(stats.storage_bytes || 0) }}</div>
+            <div class="stat-label">存储占用</div>
+          </div>
+        </div>
+      </el-card>
     </div>
 
-    <!-- 文档列表页面 -->
-    <div v-if="currentView === 'documents'" class="documents-list">
+    <!-- 文档列表视图 -->
+    <div v-if="currentView === 'documents'">
       <div class="page-header">
-        <el-button @click="backToList" icon="ArrowLeft">返回</el-button>
-        <h2>{{ currentKnowledgeBase?.name }} > 文档列表</h2>
+        <div class="header-left">
+          <el-button @click="backToList" icon="ArrowLeft">返回知识库</el-button>
+          <h2>{{ currentKnowledgeBase?.name }} &gt; 文档列表</h2>
+        </div>
+        <div class="header-actions">
+          <el-button type="success" @click="openTestDialog(currentKnowledgeBase)">检索/问答测试</el-button>
+          <el-button type="primary" @click="openUploadDialog">上传文档</el-button>
+        </div>
       </div>
 
-      <!-- 文档表格 -->
       <el-card>
-        <el-table :data="documents" stripe style="width: 100%">
-          <el-table-column prop="name" label="文档名称" min-width="300" />
-          <el-table-column prop="file_size" label="大小" width="120">
-            <template #default="scope">
-              {{ formatFileSize(scope.row.file_size) }}
-            </template>
+        <el-table :data="documents" stripe style="width: 100%" v-loading="loadingDocs">
+          <el-table-column prop="name" label="文档名称" min-width="260" />
+          <el-table-column prop="file_size" label="大小" width="110">
+            <template #default="{ row }">{{ formatFileSize(row.file_size) }}</template>
           </el-table-column>
-          <el-table-column prop="chunk_count" label="块数" width="100" />
-          <el-table-column prop="status" label="状态" width="120">
-            <template #default="scope">
-              <el-tag :type="scope.row.status === 'completed' ? 'success' : 'warning'">
-                {{ scope.row.status === 'completed' ? '已完成' : '处理中' }}
+          <el-table-column prop="chunk_count" label="分块数" width="90" />
+          <el-table-column prop="updated_at" label="更新时间" width="175" />
+          <el-table-column prop="status" label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'completed' ? 'success' : 'warning'">
+                {{ row.status === 'completed' ? '已完成' : '处理中' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" fixed="right">
-            <template #default="scope">
-              <el-button
-                type="primary"
-                size="small"
-                @click="viewDocumentContent(scope.row)"
-              >
-                查看内容
-              </el-button>
+          <el-table-column label="操作" width="230" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" size="small" link @click="viewDocumentContent(row)">查看</el-button>
+              <el-button type="warning" size="small" link @click="openMoveDialog(row)">移动</el-button>
+              <el-button type="danger" size="small" link @click="handleDeleteDocument(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
       </el-card>
-
-      <!-- 统计信息 -->
-      <div class="stats-section">
-        <el-card>
-          <h3>统计信息</h3>
-          <div class="stats-grid">
-            <div class="stat-item">
-              <div class="stat-value">{{ documents.length }}</div>
-              <div class="stat-label">文档总数</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-value">{{ totalChunks }}</div>
-              <div class="stat-label">总块数</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-value">{{ formatFileSize(totalSize) }}</div>
-              <div class="stat-label">存储空间</div>
-            </div>
-          </div>
-        </el-card>
-      </div>
     </div>
 
-    <!-- 文档详情页面 -->
-    <div v-if="currentView === 'content'" class="document-content">
+    <!-- 文档内容视图 -->
+    <div v-if="currentView === 'content'">
       <div class="page-header">
-        <el-button @click="backToDocuments" icon="ArrowLeft">返回</el-button>
-        <h2>{{ currentDocument?.name }}</h2>
+        <div class="header-left">
+          <el-button @click="currentView = 'documents'" icon="ArrowLeft">返回文档列表</el-button>
+          <h2>{{ currentDocument?.name }}</h2>
+        </div>
       </div>
 
       <el-card>
-        <div class="document-meta">
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="文档名称">{{ currentDocument?.name }}</el-descriptions-item>
-            <el-descriptions-item label="所属知识库">{{ currentKnowledgeBase?.name }}</el-descriptions-item>
-            <el-descriptions-item label="块数">{{ currentDocument?.chunks?.length || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="文件大小">{{ formatFileSize(currentDocument?.content?.length * 2 || 0) }}</el-descriptions-item>
-          </el-descriptions>
-        </div>
+        <el-descriptions :column="3" border>
+          <el-descriptions-item label="文档名称">{{ currentDocument?.name }}</el-descriptions-item>
+          <el-descriptions-item label="所属知识库">{{ currentKnowledgeBase?.name }}</el-descriptions-item>
+          <el-descriptions-item label="分块数量">{{ currentDocument?.chunks?.length || 0 }}</el-descriptions-item>
+        </el-descriptions>
 
         <el-divider />
-
-        <div class="document-text">
-          <h3>文档内容</h3>
-          <div class="content-preview">
-            <pre>{{ currentDocument?.content }}</pre>
-          </div>
-        </div>
+        <h3>文档内容</h3>
+        <div class="content-preview"><pre>{{ currentDocument?.content }}</pre></div>
 
         <el-divider />
-
-        <div class="document-chunks">
-          <h3>文档块列表 (共 {{ currentDocument?.chunks?.length || 0 }} 块)</h3>
-          <el-collapse v-if="currentDocument?.chunks?.length > 0">
-            <el-collapse-item
-              v-for="(chunk, index) in currentDocument.chunks"
-              :key="index"
-              :title="`块 ${index + 1}`"
-              :name="index"
-            >
-              <div class="chunk-content">
-                <pre>{{ chunk }}</pre>
-              </div>
-            </el-collapse-item>
-          </el-collapse>
-        </div>
+        <h3>文档分块（共 {{ currentDocument?.chunks?.length || 0 }} 块）</h3>
+        <el-collapse>
+          <el-collapse-item
+            v-for="(chunk, idx) in currentDocument?.chunks || []"
+            :key="idx"
+            :title="`块 ${idx + 1}（${chunk.length} 字）`"
+            :name="idx"
+          >
+            <pre class="chunk-pre">{{ chunk }}</pre>
+          </el-collapse-item>
+        </el-collapse>
       </el-card>
     </div>
 
-    <!-- 检索测试对话框 -->
-    <el-dialog
-      v-model="searchTestVisible"
-      title="检索测试"
-      width="80%"
-      top="5vh"
-    >
-      <div class="search-test">
-        <div class="search-form">
-          <el-form :model="searchForm" label-width="120px">
-            <el-form-item label="测试问题">
-              <el-input
-                v-model="searchForm.query"
-                type="textarea"
-                :rows="3"
-                placeholder="输入测试问题..."
-              />
-            </el-form-item>
-            <el-form-item label="Top-K">
-              <el-input-number
-                v-model="searchForm.topK"
-                :min="1"
-                :max="20"
-              />
-            </el-form-item>
-            <el-form-item label="相似度阈值">
-              <el-slider
-                v-model="searchForm.threshold"
-                :min="0"
-                :max="1"
-                :step="0.1"
-                show-input
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="performSearch" :loading="searching">
-                开始检索
-              </el-button>
-            </el-form-item>
-          </el-form>
-        </div>
-
-        <el-divider v-if="searchResults.length > 0" />
-
-        <div class="search-results" v-if="searchResults.length > 0">
-          <h3>检索结果 (耗时 {{ searchTime }}秒)</h3>
-          <div
-            v-for="(result, index) in searchResults"
-            :key="index"
-            class="result-item"
-          >
-            <el-card>
-              <div class="result-header">
-                <span class="result-index">#{{ index + 1 }}</span>
-                <el-tag :type="result.score > 0.9 ? 'danger' : result.score > 0.8 ? 'warning' : 'info'">
-                  相似度: {{ (result.score * 100).toFixed(1) }}%
-                </el-tag>
-              </div>
-              <div class="result-meta">
-                <span>文档: {{ result.document_name }}</span>
-                <span>知识库: {{ result.knowledge_base_name }}</span>
-              </div>
-              <div class="result-content">
-                <pre>{{ result.content }}</pre>
-              </div>
-            </el-card>
-          </div>
-        </div>
-
-        <div v-else-if="searchPerformed" class="no-results">
-          <el-empty description="未找到相关结果" />
-        </div>
-      </div>
+    <!-- 新建/编辑知识库弹窗 -->
+    <el-dialog v-model="kbDialogVisible" :title="kbEditing ? '编辑知识库' : '新建知识库'" width="500px">
+      <el-form :model="kbForm" label-width="90px">
+        <el-form-item label="知识库 ID" required>
+          <el-input v-model="kbForm.id" :disabled="kbEditing" placeholder="如 faq_promo（字母/数字/下划线）" />
+        </el-form-item>
+        <el-form-item label="名称" required>
+          <el-input v-model="kbForm.name" placeholder="请输入知识库名称" />
+        </el-form-item>
+        <el-form-item label="分类类型">
+          <el-select v-model="kbForm.type" style="width: 100%">
+            <el-option label="产品知识库" value="product" />
+            <el-option label="售后知识库" value="aftersales" />
+            <el-option label="技术知识库" value="technical" />
+            <el-option label="自定义" value="custom" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="kbForm.description" type="textarea" :rows="3" placeholder="请输入用途说明" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="kbDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingKb" @click="submitKbForm">保存</el-button>
+      </template>
     </el-dialog>
+
+    <!-- 批量上传文档弹窗 -->
+    <el-dialog v-model="uploadDialogVisible" title="上传文档（支持批量）" width="540px">
+      <el-upload
+        drag
+        multiple
+        :auto-upload="false"
+        accept=".pdf,.txt,.md,.docx"
+        :file-list="uploadFileList"
+        :on-change="handleFileChange"
+        :on-remove="handleFileRemove"
+      >
+        <div class="upload-hint">将文件拖到此处，或 <em>点击选择文件</em></div>
+        <template #tip>
+          <div class="el-upload__tip">支持 PDF / TXT / Markdown(.md) / Word(.docx)，单文件最大 50MB</div>
+        </template>
+      </el-upload>
+      <template #footer>
+        <el-button @click="uploadDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="uploading" @click="submitUpload">开始上传并向量化</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 移动文档弹窗 -->
+    <el-dialog v-model="moveDialogVisible" title="移动文档到其他知识库" width="460px">
+      <el-form label-width="100px">
+        <el-form-item label="文档名称">{{ movingDoc?.name }}</el-form-item>
+        <el-form-item label="目标知识库">
+          <el-select v-model="targetKbId" placeholder="请选择目标知识库" style="width: 100%">
+            <el-option
+              v-for="kb in moveTargetOptions"
+              :key="kb.id"
+              :label="kb.name"
+              :value="kb.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="moveDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="moving" @click="submitMove">确认移动</el-button>
+      </template>
+    </el-dialog>
+
+    <KnowledgeTestDialog v-model:visible="testDialogVisible" :knowledge-base="testingKb" />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import KnowledgeTestDialog from '@/components/KnowledgeTestDialog.vue'
 import {
-  getKnowledgeBases,
-  getDocuments,
+  createKnowledgeBase,
+  deleteDocument,
+  deleteKnowledgeBase,
   getDocumentContent,
-  searchKnowledge,
-  getKnowledgeStats
+  getDocuments,
+  getKnowledgeBases,
+  getKnowledgeStats,
+  moveDocument,
+  updateKnowledgeBase,
+  uploadDocuments
 } from '@/api/knowledge'
 
-// 视图状态
-const currentView = ref('list') // list, documents, content
+const MAX_SIZE_BYTES = 50 * 1024 * 1024
 
-// 知识库数据
+const currentView = ref('list')
 const knowledgeBases = ref([])
-const filteredKnowledgeBases = ref([])
 const searchQuery = ref('')
 const currentKnowledgeBase = ref(null)
-
-// 文档数据
 const documents = ref([])
+const loadingDocs = ref(false)
 const currentDocument = ref(null)
-
-// 统计数据
 const stats = ref({
   knowledge_base_count: 0,
   total_documents: 0,
-  total_chunks_file: 0,
-  total_chunks_db: 0
+  total_chunks_db: 0,
+  storage_bytes: 0,
+  embedding_mode: 'local',
+  llm_configured: false
 })
 
-// 检索测试
-const searchTestVisible = ref(false)
-const searching = ref(false)
-const searchPerformed = ref(false)
-const searchForm = reactive({
-  query: '',
-  topK: 4,
-  threshold: 0.7
-})
-const searchResults = ref([])
-const searchTime = ref(0)
+const kbDialogVisible = ref(false)
+const kbEditing = ref(false)
+const savingKb = ref(false)
+const kbForm = reactive({ id: '', name: '', description: '', type: 'custom' })
 
-// 计算属性
-const totalChunks = computed(() => {
-  return documents.value.reduce((sum, doc) => sum + doc.chunk_count, 0)
-})
+const uploadDialogVisible = ref(false)
+const uploadFileList = ref([])
+const uploading = ref(false)
 
-const totalSize = computed(() => {
-  return documents.value.reduce((sum, doc) => sum + doc.file_size, 0)
-})
+const moveDialogVisible = ref(false)
+const movingDoc = ref(null)
+const targetKbId = ref('')
+const moving = ref(false)
 
-// 方法
-const loadKnowledgeBases = async () => {
-  try {
-    const res = await getKnowledgeBases()
-    knowledgeBases.value = res.data || res
-    filteredKnowledgeBases.value = knowledgeBases.value
-  } catch (error) {
-    ElMessage.error('加载知识库列表失败')
-    console.error(error)
-  }
-}
+const testDialogVisible = ref(false)
+const testingKb = ref(null)
 
-const loadStats = async () => {
-  try {
-    const res = await getKnowledgeStats()
-    stats.value = res.data || res
-  } catch (error) {
-    console.error('加载统计信息失败', error)
-  }
-}
-
-const filterKnowledgeBases = () => {
-  if (!searchQuery.value) {
-    filteredKnowledgeBases.value = knowledgeBases.value
-    return
-  }
-  filteredKnowledgeBases.value = knowledgeBases.value.filter(kb =>
-    kb.name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-    kb.description.toLowerCase().includes(searchQuery.value.toLowerCase())
+const filteredKnowledgeBases = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return knowledgeBases.value
+  return knowledgeBases.value.filter(
+    kb => kb.name.toLowerCase().includes(q) || (kb.description || '').toLowerCase().includes(q)
   )
+})
+
+const moveTargetOptions = computed(() =>
+  knowledgeBases.value.filter(kb => kb.id !== currentKnowledgeBase.value?.id)
+)
+
+const kbIcon = type => {
+  const map = { product: '📱', aftersales: '🔧', technical: '💻' }
+  return map[type] || '📚'
 }
 
-const viewDocuments = async (knowledgeBaseId) => {
+const formatFileSize = bytes => {
+  if (!bytes) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(1024))
+  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+}
+
+const loadOverview = async () => {
+  const [kbList, statsData] = await Promise.all([getKnowledgeBases(), getKnowledgeStats()])
+  knowledgeBases.value = kbList
+  stats.value = statsData
+}
+
+const viewDocuments = async kb => {
+  currentKnowledgeBase.value = kb
+  currentView.value = 'documents'
+  loadingDocs.value = true
   try {
-    const res = await getDocuments(knowledgeBaseId)
-    documents.value = res.data || res
-    currentKnowledgeBase.value = knowledgeBases.value.find(kb => kb.id === knowledgeBaseId)
-    currentView.value = 'documents'
-  } catch (error) {
-    ElMessage.error('加载文档列表失败')
-    console.error(error)
+    documents.value = await getDocuments(kb.id)
+  } finally {
+    loadingDocs.value = false
   }
 }
 
-const viewDocumentContent = async (document) => {
-  try {
-    const res = await getDocumentContent(document.knowledge_base_id, document.name)
-    currentDocument.value = res.data || res
-    currentView.value = 'content'
-  } catch (error) {
-    ElMessage.error('加载文档内容失败')
-    console.error(error)
-  }
+const viewDocumentContent = async doc => {
+  currentDocument.value = await getDocumentContent(doc.knowledge_base_id, doc.name)
+  currentView.value = 'content'
 }
 
-const backToList = () => {
+const backToList = async () => {
   currentView.value = 'list'
   currentKnowledgeBase.value = null
-  documents.value = []
+  await loadOverview()
 }
 
-const backToDocuments = () => {
-  currentView.value = 'documents'
-  currentDocument.value = null
+const openKbDialog = (kb = null) => {
+  kbEditing.value = Boolean(kb)
+  kbForm.id = kb?.id || ''
+  kbForm.name = kb?.name || ''
+  kbForm.description = kb?.description || ''
+  kbForm.type = kb?.type || 'custom'
+  kbDialogVisible.value = true
 }
 
-const openSearchTest = (knowledgeBaseId) => {
-  currentKnowledgeBase.value = knowledgeBases.value.find(kb => kb.id === knowledgeBaseId)
-  searchTestVisible.value = true
-  searchResults.value = []
-  searchPerformed.value = false
-  searchForm.query = ''
-}
-
-const performSearch = async () => {
-  if (!searchForm.query.trim()) {
-    ElMessage.warning('请输入测试问题')
+const submitKbForm = async () => {
+  if (!kbForm.id.trim() || !kbForm.name.trim()) {
+    ElMessage.warning('请填写知识库 ID 和名称')
     return
   }
-
-  searching.value = true
-  searchPerformed.value = true
-  const startTime = Date.now()
-
+  savingKb.value = true
   try {
-    const res = await searchKnowledge(
-      searchForm.query,
-      currentKnowledgeBase.value?.id,
-      searchForm.topK,
-      searchForm.threshold
-    )
-    searchResults.value = res.data || res
-    searchTime.value = ((Date.now() - startTime) / 1000).toFixed(2)
-  } catch (error) {
-    ElMessage.error('检索失败')
-    console.error(error)
+    if (kbEditing.value) {
+      await updateKnowledgeBase(kbForm.id, {
+        name: kbForm.name,
+        description: kbForm.description,
+        type: kbForm.type
+      })
+      ElMessage.success('知识库已更新')
+    } else {
+      await createKnowledgeBase({ ...kbForm })
+      ElMessage.success('知识库创建成功')
+    }
+    kbDialogVisible.value = false
+    await loadOverview()
   } finally {
-    searching.value = false
+    savingKb.value = false
   }
 }
 
-const formatFileSize = (bytes) => {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
+const handleDeleteKb = async kb => {
+  await ElMessageBox.confirm(`确认删除知识库「${kb.name}」及其所有文档和向量吗？`, '删除确认', {
+    type: 'warning'
+  })
+  await deleteKnowledgeBase(kb.id)
+  ElMessage.success('知识库已删除')
+  await loadOverview()
 }
 
-// 生命周期
-onMounted(() => {
-  loadKnowledgeBases()
-  loadStats()
-})
+const openUploadDialog = () => {
+  uploadFileList.value = []
+  uploadDialogVisible.value = true
+}
+
+const handleFileChange = (file, fileList) => {
+  if (file.size > MAX_SIZE_BYTES) {
+    ElMessage.warning(`文件 ${file.name} 超过 50MB 限制`)
+    uploadFileList.value = fileList.filter(item => item.uid !== file.uid)
+    return
+  }
+  uploadFileList.value = fileList
+}
+
+const handleFileRemove = (_file, fileList) => {
+  uploadFileList.value = fileList
+}
+
+const submitUpload = async () => {
+  if (!uploadFileList.value.length) {
+    ElMessage.warning('请先选择要上传的文档')
+    return
+  }
+  uploading.value = true
+  try {
+    const rawFiles = uploadFileList.value.map(item => item.raw)
+    const res = await uploadDocuments(currentKnowledgeBase.value.id, rawFiles)
+    const okCount = res.uploaded?.length || 0
+    const failCount = res.failed?.length || 0
+    ElMessage.success(`上传完成：成功 ${okCount} 个${failCount ? `，失败 ${failCount} 个` : ''}`)
+    uploadDialogVisible.value = false
+    documents.value = await getDocuments(currentKnowledgeBase.value.id)
+  } finally {
+    uploading.value = false
+  }
+}
+
+const handleDeleteDocument = async doc => {
+  await ElMessageBox.confirm(`确认删除文档「${doc.name}」及其向量索引吗？`, '删除确认', {
+    type: 'warning'
+  })
+  await deleteDocument(doc.knowledge_base_id, doc.name)
+  ElMessage.success('文档已删除')
+  documents.value = await getDocuments(currentKnowledgeBase.value.id)
+}
+
+const openMoveDialog = doc => {
+  movingDoc.value = doc
+  targetKbId.value = ''
+  moveDialogVisible.value = true
+}
+
+const submitMove = async () => {
+  if (!targetKbId.value) {
+    ElMessage.warning('请选择目标知识库')
+    return
+  }
+  moving.value = true
+  try {
+    await moveDocument(currentKnowledgeBase.value.id, movingDoc.value.name, targetKbId.value)
+    ElMessage.success('文档移动成功')
+    moveDialogVisible.value = false
+    documents.value = await getDocuments(currentKnowledgeBase.value.id)
+  } finally {
+    moving.value = false
+  }
+}
+
+const openTestDialog = kb => {
+  testingKb.value = kb
+  testDialogVisible.value = true
+}
+
+onMounted(loadOverview)
 </script>
 
 <style scoped>
@@ -440,235 +454,132 @@ onMounted(() => {
   max-width: 1400px;
   margin: 0 auto;
 }
-
 .page-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
-
+.header-left,
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .page-header h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   color: #303133;
 }
-
 .search-bar {
-  margin-bottom: 30px;
-  max-width: 500px;
+  margin-bottom: 24px;
+  max-width: 460px;
 }
-
 .knowledge-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   gap: 20px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
-
 .knowledge-card {
   border: 1px solid #e4e7ed;
   border-radius: 8px;
   padding: 20px;
-  background: white;
-  transition: all 0.3s;
+  background: #fff;
+  transition: box-shadow 0.2s;
 }
-
 .knowledge-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
-
 .card-header {
   display: flex;
   align-items: center;
-  gap: 15px;
-  margin-bottom: 15px;
+  gap: 14px;
+  margin-bottom: 12px;
 }
-
 .card-icon {
-  font-size: 40px;
+  font-size: 36px;
 }
-
-.card-title {
-  flex: 1;
-}
-
 .card-title h3 {
-  margin: 0 0 5px 0;
-  font-size: 18px;
-  color: #303133;
+  margin: 0 0 4px 0;
+  font-size: 17px;
 }
-
 .doc-count {
-  font-size: 14px;
+  font-size: 13px;
   color: #909399;
 }
-
-.card-body {
-  margin-bottom: 15px;
-}
-
 .description {
   color: #606266;
   font-size: 14px;
   line-height: 1.6;
-  margin-bottom: 10px;
+  margin: 0 0 10px 0;
+  min-height: 44px;
 }
-
 .meta-info {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   font-size: 12px;
   color: #909399;
+  margin-bottom: 14px;
 }
-
 .card-footer {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
-.stats-section {
-  margin-top: 30px;
+.stats-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
 }
-
-.stats-section h3 {
-  margin-bottom: 20px;
-  font-size: 18px;
-  color: #303133;
+.stats-header h3 {
+  margin: 0;
 }
-
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
 }
-
 .stat-item {
   text-align: center;
-  padding: 20px;
+  padding: 18px;
   background: #f5f7fa;
   border-radius: 8px;
 }
-
 .stat-value {
-  font-size: 32px;
-  font-weight: bold;
+  font-size: 28px;
+  font-weight: 700;
   color: #409eff;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
-
 .stat-label {
-  font-size: 14px;
+  font-size: 13px;
   color: #909399;
 }
-
-.documents-list .el-table {
-  margin-top: 20px;
-}
-
-.document-meta {
-  margin-bottom: 20px;
-}
-
-.document-text h3 {
-  margin-bottom: 15px;
-  font-size: 18px;
-  color: #303133;
-}
-
-.content-preview {
-  max-height: 400px;
-  overflow-y: auto;
+.content-preview,
+.chunk-pre {
   background: #f5f7fa;
-  padding: 20px;
-  border-radius: 8px;
+  padding: 16px;
+  border-radius: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
 }
-
 .content-preview pre {
   margin: 0;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: 'Courier New', monospace;
-  font-size: 14px;
-  line-height: 1.6;
 }
-
-.document-chunks h3 {
-  margin-bottom: 15px;
-  font-size: 18px;
-  color: #303133;
+.upload-hint {
+  padding: 24px 0;
+  color: #606266;
 }
-
-.chunk-content {
-  background: #f5f7fa;
-  padding: 15px;
-  border-radius: 8px;
-}
-
-.chunk-content pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.search-test .search-form {
-  margin-bottom: 20px;
-}
-
-.search-results h3 {
-  margin-bottom: 15px;
-  font-size: 18px;
-  color: #303133;
-}
-
-.result-item {
-  margin-bottom: 15px;
-}
-
-.result-header {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 10px;
-}
-
-.result-index {
-  font-size: 20px;
-  font-weight: bold;
+.upload-hint em {
   color: #409eff;
-}
-
-.result-meta {
-  display: flex;
-  gap: 20px;
-  margin-bottom: 10px;
-  font-size: 14px;
-  color: #909399;
-}
-
-.result-content {
-  background: #f5f7fa;
-  padding: 15px;
-  border-radius: 8px;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.result-content pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.no-results {
-  margin-top: 30px;
+  font-style: normal;
 }
 </style>

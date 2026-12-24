@@ -1,0 +1,26 @@
+{
+  "product": {
+    "id": "product",
+    "name": "产品知识库",
+    "description": "存储产品手册、功能介绍、价格与选购指南、常见问题",
+    "type": "product",
+    "created_at": "2026-12-24 15:48:47",
+    "updated_at": "2026-12-24 19:14:49"
+  },
+  "aftersales": {
+    "id": "aftersales",
+    "name": "售后知识库",
+    "description": "存储退换货政策、物流配送说明、保修与维修服务指南",
+    "type": "aftersales",
+    "created_at": "2026-12-24 15:48:47",
+    "updated_at": "2026-12-24 15:48:47"
+  },
+  "technical": {
+    "id": "technical",
+    "name": "技术知识库",
+    "description": "存储错误码速查、设备安装配置、固件升级与故障排查手册",
+    "type": "technical",
+    "created_at": "2026-12-24 15:48:47",
+    "updated_at": "2026-12-24 15:48:47"
+  }
+}

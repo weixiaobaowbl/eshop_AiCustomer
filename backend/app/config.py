@@ -1,7 +1,8 @@
 """
 配置管理
 """
-from pydantic_settings import BaseSettings
+import os
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
 
@@ -61,10 +62,11 @@ class Settings(BaseSettings):
         """解析 CORS origins"""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"  # 忽略额外的环境变量
+    model_config = SettingsConfigDict(
+        env_file=os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"),
+        case_sensitive=True,
+        extra="ignore",
+    )
 
 
 # 创建全局配置实例
