@@ -54,3 +54,6 @@ htmlcov/
 .temp/
 temp/
 tmp/
+
+# 本地文档不纳入远程仓库
+docs/
