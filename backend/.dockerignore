@@ -1,0 +1,11 @@
+.venv
+venv
+__pycache__
+*.pyc
+.env
+.env.*
+.pytest_cache
+test_*.py
+products_list.txt
+shipped_orders.txt
+scripts
