@@ -1,11 +1,14 @@
 """
-JWT 认证解析工具（与电商平台共享 SECRET_KEY）
+JWT 认证解析与角色校验工具（与电商平台共享 SECRET_KEY 和 users 表）
 """
 from typing import Optional
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
 from app.config import settings
+from app.database import User, get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -17,8 +20,39 @@ def decode_token(token: str) -> Optional[dict]:
         return None
 
 
+def _resolve_active_user(db: Session, token: str) -> dict:
+    payload = decode_token(token)
+    if not payload or "user_id" not in payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="无效的认证令牌",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = db.query(User).filter(User.id == payload["user_id"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户不存在或已被删除",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="用户已被禁用",
+        )
+
+    return {
+        "user_id": user.id,
+        "username": user.username,
+        "role": user.role or "user",
+        "token": token,
+    }
+
+
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> dict:
     if not credentials or not credentials.credentials:
         raise HTTPException(
@@ -26,30 +60,27 @@ def get_current_user(
             detail="未提供认证令牌",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    payload = decode_token(credentials.credentials)
-    if not payload or "user_id" not in payload:
+    return _resolve_active_user(db, credentials.credentials)
+
+
+def get_current_admin_user(
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    if current_user.get("role") != "admin":
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="无效的认证令牌",
-            headers={"WWW-Authenticate": "Bearer"},
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="需要管理员权限",
         )
-    return {
-        "user_id": payload["user_id"],
-        "username": payload.get("sub", f"user_{payload['user_id']}"),
-        "token": credentials.credentials,
-    }
+    return current_user
 
 
 def get_optional_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> Optional[dict]:
     if not credentials or not credentials.credentials:
         return None
-    payload = decode_token(credentials.credentials)
-    if not payload or "user_id" not in payload:
+    try:
+        return _resolve_active_user(db, credentials.credentials)
+    except HTTPException:
         return None
-    return {
-        "user_id": payload["user_id"],
-        "username": payload.get("sub", f"user_{payload['user_id']}"),
-        "token": credentials.credentials,
-    }

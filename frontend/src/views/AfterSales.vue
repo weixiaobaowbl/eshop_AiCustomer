@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>售后管理</span>
+          <span>{{ userStore.isAdmin ? '售后管理' : '我的售后' }}</span>
         </div>
       </template>
 
@@ -69,7 +69,7 @@
 
           <div class="as-actions" @click.stop>
             <el-button
-              v-if="item.status === 'pending'"
+              v-if="!userStore.isAdmin && item.status === 'pending'"
               size="small"
               type="danger"
               @click="handleCancel(item.id)"

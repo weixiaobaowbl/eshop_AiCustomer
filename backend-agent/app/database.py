@@ -11,6 +11,17 @@ from app.config import settings
 Base = declarative_base()
 
 
+class User(Base):
+    """共享电商库 users 表（仅用于 JWT 活跃状态与管理员角色校验）"""
+    __tablename__ = "users"
+    __table_args__ = {"extend_existing": True}
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(50), nullable=False, unique=True, index=True)
+    role = Column(String(20), default="user")
+    status = Column(String(20), default="active")
+
+
 class CustomerConversation(Base):
     __tablename__ = "customer_conversations"
 

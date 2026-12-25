@@ -1,9 +1,7 @@
 /**
  * 多 Agent 智能客服、配置管理与 SSE 流式对话 API（对接 backend-agent 8001 端口）
  */
-import agentRequest from './agentRequest'
-
-const AGENT_API_BASE = import.meta.env.VITE_AGENT_API_BASE || 'http://localhost:8001/api'
+import agentRequest, { AGENT_API_BASE } from './agentRequest'
 
 export function sendAgentMessage(payload) {
   return agentRequest.post('/agents/chat', payload)

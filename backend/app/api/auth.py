@@ -17,23 +17,49 @@ router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
-# 依赖注入：获取当前用户
-def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
-    """
-    获取当前登录用户
-    Args:
-        token: JWT token
-    Returns:
-        dict: 用户信息
-    """
+# 依赖注入：获取当前用户（实时校验数据库状态）
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db)
+) -> dict:
+    """获取当前登录用户并校验账号存在且处于启用状态"""
     payload = decode_access_token(token)
-    if payload is None:
+    if payload is None or "user_id" not in payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="无效的 token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return payload
+
+    user = db.query(User).filter(User.id == payload["user_id"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户不存在或已被删除",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="用户已被禁用",
+        )
+
+    return {
+        "sub": user.username,
+        "user_id": user.id,
+        "username": user.username,
+        "role": user.role,
+    }
+
+
+def get_current_admin_user(current_user: dict = Depends(get_current_user)) -> dict:
+    """校验当前用户具备管理员权限"""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="需要管理员权限",
+        )
+    return current_user
 
 
 # 请求模型

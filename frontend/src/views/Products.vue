@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>商品管理</span>
+          <span>{{ userStore.isAdmin ? '商品管理' : '商品浏览' }}</span>
           <el-button v-if="userStore.isAdmin" type="primary" @click="$router.push('/products/create')">
             <el-icon><Plus /></el-icon>
             创建商品

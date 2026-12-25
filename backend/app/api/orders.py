@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.database import get_db
 from app.models.order import Order, OrderItem, CartItem, Address
+from app.models.payment import Payment
 from app.models.product import Product
-from app.api.auth import get_current_user
+from app.api.auth import get_current_user, get_current_admin_user
 from app.utils.response import success_response
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -16,22 +17,6 @@ import uuid
 import time
 
 router = APIRouter()
-
-
-# 依赖注入：检查是否为管理员
-def get_current_admin_user(
-    current_user: dict = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """检查当前用户是否为管理员"""
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-    if not user or user.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要管理员权限"
-        )
-    return current_user
 
 
 # 请求/响应模型
@@ -324,13 +309,10 @@ def get_orders(
     """
     获取订单列表（用户看自己的，管理员看所有）
     """
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-
     query = db.query(Order)
 
     # 普通用户只能看自己的订单
-    if user.role != "admin":
+    if current_user["role"] != "admin":
         query = query.filter(Order.user_id == current_user["user_id"])
 
     # 状态筛选
@@ -386,15 +368,12 @@ def get_order_detail(
     """
     获取订单详情
     """
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
 
     # 普通用户只能看自己的订单
-    if user.role != "admin" and order.user_id != current_user["user_id"]:
+    if current_user["role"] != "admin" and order.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权查看此订单")
 
     # 获取订单项
@@ -456,24 +435,36 @@ def cancel_order(
     db: Session = Depends(get_db)
 ):
     """
-    取消订单（用户）
+    取消订单（用户），同步作废待支付记录并回补库存
     """
-    order = db.query(Order).filter(Order.id == order_id).first()
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
 
-    # 检查是否是自己的订单
     if order.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权取消此订单")
 
-    # 只有待支付状态可以取消
     if order.status != "pending_payment":
         raise HTTPException(status_code=400, detail="只能取消待支付状态的订单")
 
-    # 恢复库存
+    paid_record = db.query(Payment).filter(
+        Payment.order_id == order.id,
+        Payment.status == "success",
+    ).first()
+    if paid_record:
+        raise HTTPException(status_code=400, detail="订单已完成支付，请通过售后申请退款")
+
+    pending_payments = db.query(Payment).filter(
+        Payment.order_id == order.id,
+        Payment.status == "pending",
+    ).with_for_update().all()
+    for payment in pending_payments:
+        payment.status = "failed"
+        payment.remark = "订单已取消"
+
     order_items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
     for item in order_items:
-        product = db.query(Product).filter(Product.id == item.product_id).first()
+        product = db.query(Product).filter(Product.id == item.product_id).with_for_update().first()
         if product:
             product.stock += item.quantity
 

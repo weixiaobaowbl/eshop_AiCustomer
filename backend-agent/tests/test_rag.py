@@ -95,5 +95,27 @@ def test_rag_engine_chromadb_persistence_and_crud(tmp_path: Path):
     reloaded.delete_document("product", "价保说明.md")
     assert all(d["name"] != "价保说明.md" for d in reloaded.list_documents("product"))
 
+    # BUG-05：同名不同后缀文件 chunk ID 不应互相覆盖
+    reloaded.upload_document("promo", "guide.md", "Markdown 指南内容：退货时效为 7 天。".encode("utf-8"))
+    reloaded.upload_document("promo", "guide.txt", "TXT 指南内容：保修期限为 12 个月。".encode("utf-8"))
+    md_hits = reloaded.search("退货时效 7 天", knowledge_base_id="promo", top_k=5, threshold=0.1)
+    txt_hits = reloaded.search("保修期限 12 个月", knowledge_base_id="promo", top_k=5, threshold=0.1)
+    assert any(h["document_name"] == "guide.md" for h in md_hits)
+    assert any(h["document_name"] == "guide.txt" for h in txt_hits)
+
+    # BUG-04：重新上传损坏 PDF 失败时，原文件与旧向量必须完整保留
+    valid_pdf_src = tmp_path / "valid_src.pdf"
+    _build_minimal_pdf(valid_pdf_src, "iPhone 15 Pro battery 3274mAh")
+    reloaded.upload_document("promo", "valid.pdf", valid_pdf_src.read_bytes())
+    before_hits = reloaded.search("3274mAh", knowledge_base_id="promo", top_k=3, threshold=0.1)
+    assert any(h["document_name"] == "valid.pdf" for h in before_hits)
+    try:
+        reloaded.upload_document("promo", "valid.pdf", b"not-a-valid-pdf-binary")
+        assert False, "损坏 PDF 应当抛出解析异常"
+    except Exception:
+        pass
+    after_hits = reloaded.search("3274mAh", knowledge_base_id="promo", top_k=3, threshold=0.1)
+    assert any(h["document_name"] == "valid.pdf" for h in after_hits)
+
     reloaded.delete_knowledge_base("promo")
     assert "promo" not in reloaded.knowledge_bases

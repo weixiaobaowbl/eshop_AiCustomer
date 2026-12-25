@@ -2,6 +2,7 @@
 Agent 多轮对话、SSE 流式输出、配置管理与单 Agent 测试 API（端口 8001）
 """
 import json
+import logging
 import time
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,9 +16,10 @@ from app.core.agent_config import agent_config_store
 from app.core.rag_engine import rag_engine
 from app.core.tool_registry import tool_registry
 from app.database import get_db
-from app.utils.auth import get_current_user, get_optional_user
+from app.utils.auth import get_current_admin_user, get_current_user
 from app.utils.response import success_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -89,13 +91,14 @@ async def agent_chat(
             previous_agent=previous_agent,
         )
     except Exception as exc:
+        logger.exception("Agent 对话处理异常")
         elapsed = int((time.perf_counter() - started) * 1000)
         monitor.record_call_log(
             db, log_type="chat", endpoint="/api/agents/chat", latency_ms=elapsed,
             agent_type=payload.agent_type, user_id=user_id, status="error",
             query_preview=payload.message, error_message=str(exc),
         )
-        raise HTTPException(status_code=500, detail=f"Agent 处理失败: {exc}")
+        raise HTTPException(status_code=500, detail="Agent 处理失败，请稍后重试")
 
     user_msg, agent_msg = memory_manager.append_turn(
         db=db,
@@ -212,13 +215,14 @@ async def agent_chat_stream(
                     "latency_ms": elapsed,
                 })
         except Exception as exc:
+            logger.exception("Agent 流式对话处理异常")
             elapsed = int((time.perf_counter() - started) * 1000)
             monitor.record_call_log(
                 db, log_type="chat", endpoint="/api/agents/chat/stream", latency_ms=elapsed,
                 agent_type=payload.agent_type, user_id=user_id, status="error",
                 query_preview=payload.message, error_message=str(exc),
             )
-            yield _format_sse("error", {"message": str(exc)})
+            yield _format_sse("error", {"message": "Agent 处理失败，请稍后重试"})
 
     return StreamingResponse(
         event_generator(),
@@ -228,7 +232,11 @@ async def agent_chat_stream(
 
 
 @router.post("/intent", summary="意图识别测试")
-async def detect_intent(payload: IntentRequest, db: Session = Depends(get_db)):
+async def detect_intent(
+    payload: IntentRequest,
+    _admin: dict = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
     started = time.perf_counter()
     result = await router_agent.classify_intent(
         message=payload.message,
@@ -248,12 +256,16 @@ async def detect_intent(payload: IntentRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/list", summary="获取 Agent 列表及动态配置")
-async def list_agents():
+async def list_agents(_admin: dict = Depends(get_current_admin_user)):
     return success_response(data=router_agent.list_agents())
 
 
 @router.put("/{agent_type}", summary="更新指定 Agent 的配置并实时生效")
-async def update_agent_config(agent_type: str, payload: AgentConfigUpdateRequest):
+async def update_agent_config(
+    agent_type: str,
+    payload: AgentConfigUpdateRequest,
+    _admin: dict = Depends(get_current_admin_user),
+):
     if agent_type not in router_agent.agents:
         raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
 
@@ -273,7 +285,10 @@ async def update_agent_config(agent_type: str, payload: AgentConfigUpdateRequest
 
 
 @router.post("/{agent_type}/reset", summary="恢复指定 Agent 的默认配置")
-async def reset_agent_config(agent_type: str):
+async def reset_agent_config(
+    agent_type: str,
+    _admin: dict = Depends(get_current_admin_user),
+):
     if agent_type not in router_agent.agents:
         raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
     restored = agent_config_store.reset(agent_type)
@@ -284,15 +299,15 @@ async def reset_agent_config(agent_type: str):
 async def test_single_agent(
     agent_type: str,
     payload: AgentTestRequest,
-    current_user: Optional[dict] = Depends(get_optional_user),
+    current_user: dict = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
 ):
     if agent_type not in router_agent.agents:
         raise HTTPException(status_code=404, detail=f"未知 Agent 类型: {agent_type}")
 
     started = time.perf_counter()
-    token = current_user["token"] if current_user else None
-    user_id = current_user["user_id"] if current_user else None
+    token = current_user["token"]
+    user_id = current_user["user_id"]
 
     result = await router_agent.agents[agent_type].handle(
         message=payload.message,
@@ -316,5 +331,8 @@ async def test_single_agent(
 
 
 @router.get("/tools", summary="获取已注册的 Agent 工具列表")
-async def list_tools(agent_type: Optional[str] = None):
+async def list_tools(
+    agent_type: Optional[str] = None,
+    _admin: dict = Depends(get_current_admin_user),
+):
     return success_response(data=tool_registry.list_tools(agent_type))

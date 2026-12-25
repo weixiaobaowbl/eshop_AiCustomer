@@ -4,8 +4,10 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
+export const AGENT_API_BASE = import.meta.env.VITE_AGENT_API_BASE || '/agent-api'
+
 const agentRequest = axios.create({
-  baseURL: import.meta.env.VITE_AGENT_API_BASE || 'http://localhost:8001/api',
+  baseURL: AGENT_API_BASE,
   timeout: 60000
 })
 

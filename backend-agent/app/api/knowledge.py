@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 from app.core import monitor
 from app.core.rag_engine import rag_engine
 from app.database import get_db
+from app.utils.auth import get_current_admin_user
 from app.utils.response import success_response
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 
 
 class KnowledgeBaseCreate(BaseModel):

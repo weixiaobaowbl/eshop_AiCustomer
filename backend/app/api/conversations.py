@@ -1,16 +1,17 @@
 """
 客服对话 API
 """
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import Optional
-from datetime import datetime
 
 from app.database import get_db
-from app.api.auth import get_current_user
-from app.utils.response import success_response, error_response
+from app.api.auth import get_current_admin_user
+from app.utils.response import success_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -22,7 +23,7 @@ def get_conversations(
     status: Optional[str] = Query(None),
     user_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取对话列表"""
     try:
@@ -72,15 +73,18 @@ def get_conversations(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("客服对话查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 @router.get("/{conversation_id}")
 def get_conversation_detail(
     conversation_id: int,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取对话详情"""
     try:
@@ -95,7 +99,7 @@ def get_conversation_detail(
         conversation = result.fetchone()
 
         if not conversation:
-            return error_response(message="对话不存在")
+            raise HTTPException(status_code=404, detail="对话不存在")
 
         result = db.execute(text("""
             SELECT id, sender_type, sender_name, message_content, message_type, created_at
@@ -126,14 +130,17 @@ def get_conversation_detail(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("客服对话查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 @router.get("/stats/overview")
 def get_conversation_stats(
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取对话统计"""
     try:
@@ -155,5 +162,8 @@ def get_conversation_stats(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("客服对话查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")

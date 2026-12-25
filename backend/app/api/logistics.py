@@ -1,16 +1,18 @@
 """
 物流跟踪 API
 """
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import Optional
-from datetime import datetime
 
 from app.database import get_db
-from app.api.auth import get_current_user
-from app.utils.response import success_response, error_response
+from app.models.order import Order
+from app.api.auth import get_current_user, get_current_admin_user
+from app.utils.response import success_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -20,7 +22,13 @@ def get_logistics_by_order(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """根据订单ID获取物流信息"""
+    """根据订单ID获取物流信息（校验订单归属或管理员权限）"""
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if current_user["role"] != "admin" and order.user_id != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="无权查看该订单的物流信息")
+
     try:
         result = db.execute(text("""
             SELECT id, order_id, logistics_company, tracking_number, status, estimated_delivery, created_at
@@ -30,7 +38,7 @@ def get_logistics_by_order(
         logistics = result.fetchone()
 
         if not logistics:
-            return error_response(message="物流信息不存在")
+            raise HTTPException(status_code=404, detail="物流信息不存在")
 
         result = db.execute(text("""
             SELECT id, node_time, location, description, status
@@ -59,8 +67,11 @@ def get_logistics_by_order(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("物流查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 @router.get("/list")
@@ -70,7 +81,7 @@ def get_logistics_list(
     status: Optional[str] = Query(None),
     logistics_company: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取物流列表"""
     try:
@@ -117,14 +128,17 @@ def get_logistics_list(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("物流查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 @router.get("/stats/overview")
 def get_logistics_stats(
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取物流统计"""
     try:
@@ -145,5 +159,8 @@ def get_logistics_stats(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("物流查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")

@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>我的订单</span>
+          <span>{{ userStore.isAdmin ? '订单管理' : '我的订单' }}</span>
         </div>
       </template>
 
@@ -22,7 +22,7 @@
 
       <!-- 空订单 -->
       <el-empty v-if="orders.length === 0" description="暂无订单">
-        <el-button type="primary" @click="$router.push('/products')">去购物</el-button>
+        <el-button v-if="!userStore.isAdmin" type="primary" @click="$router.push('/products')">去购物</el-button>
       </el-empty>
 
       <!-- 订单列表 -->
@@ -55,7 +55,7 @@
           <div class="order-actions">
             <el-button size="small" @click="goToDetail(order.id)">查看详情</el-button>
             <el-button
-              v-if="order.status === 'pending_payment'"
+              v-if="!userStore.isAdmin && order.status === 'pending_payment'"
               type="danger"
               size="small"
               @click="handleCancel(order.id)"
@@ -86,8 +86,10 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getOrders, cancelOrder } from '@/api/orders'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 const orders = ref([])
 const statusFilter = ref('')
 const currentPage = ref(1)

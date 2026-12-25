@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.payment import Payment
 from app.models.order import Order
-from app.api.auth import get_current_user
+from app.api.auth import get_current_user, get_current_admin_user
 from app.utils.response import success_response
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -15,22 +15,6 @@ import time
 import random
 
 router = APIRouter()
-
-
-# 依赖注入：检查是否为管理员
-def get_current_admin_user(
-    current_user: dict = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """检查当前用户是否为管理员"""
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-    if not user or user.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要管理员权限"
-        )
-    return current_user
 
 
 def generate_payment_no():
@@ -131,32 +115,32 @@ def confirm_payment(
     db: Session = Depends(get_db)
 ):
     """
-    确认支付（模拟即时到账）
+    确认支付（模拟即时到账），校验订单仍处于待支付状态并加行锁防并发
     """
-    # 检查支付记录是否存在
-    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    payment = db.query(Payment).filter(Payment.id == payment_id).with_for_update().first()
     if not payment:
         raise HTTPException(status_code=404, detail="支付记录不存在")
 
-    # 检查是否为自己的支付
     if payment.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权操作此支付记录")
 
-    # 检查支付状态
     if payment.status != "pending":
         raise HTTPException(status_code=400, detail="支付记录状态不允许确认")
 
-    # 更新支付记录状态
-    from datetime import datetime
-    payment.status = "success"
-    payment.paid_at = datetime.now()
+    order = db.query(Order).filter(Order.id == payment.order_id).with_for_update().first()
+    if not order:
+        raise HTTPException(status_code=404, detail="关联订单不存在")
+    if order.status != "pending_payment":
+        raise HTTPException(status_code=400, detail="订单状态已变更，无法确认支付")
 
-    # 同步更新订单状态
-    order = db.query(Order).filter(Order.id == payment.order_id).first()
-    if order:
-        order.status = "paid"
-        order.paid_at = datetime.now()
-        order.payment_method = payment.payment_method
+    from datetime import datetime
+    now = datetime.now()
+    payment.status = "success"
+    payment.paid_at = now
+
+    order.status = "paid"
+    order.paid_at = now
+    order.payment_method = payment.payment_method
 
     db.commit()
     db.refresh(payment)
@@ -186,9 +170,7 @@ def get_payment_by_order(
         raise HTTPException(status_code=404, detail="订单不存在")
 
     # 检查是否有权查看（用户看自己的，管理员看所有）
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-    if user.role != "admin" and order.user_id != current_user["user_id"]:
+    if current_user["role"] != "admin" and order.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权查看此订单的支付信息")
 
     # 获取支付记录（取最新一条）

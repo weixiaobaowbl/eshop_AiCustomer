@@ -1,14 +1,16 @@
 """
 售后管理 API
 """
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from datetime import datetime
 from app.database import get_db
 from app.models.after_sale import AfterSale
 from app.models.order import Order, OrderItem
 from app.models.payment import Payment
-from app.api.auth import get_current_user
+from app.api.auth import get_current_user, get_current_admin_user
 from app.utils.response import success_response
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -17,21 +19,77 @@ import time
 
 router = APIRouter()
 
+ACTIVE_AFTER_SALE_EXCLUDED = ("rejected", "cancelled")
 
-# 依赖注入：检查是否为管理员
-def get_current_admin_user(
-    current_user: dict = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """检查当前用户是否为管理员"""
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-    if not user or user.role != "admin":
+
+def _get_paid_cap(db: Session, order: Order) -> Decimal:
+    payment = db.query(Payment).filter(
+        Payment.order_id == order.id,
+        Payment.status.in_(["success", "refunded"]),
+    ).order_by(Payment.created_at.desc()).first()
+    return Decimal(str(payment.amount)) if payment else Decimal(str(order.total_amount))
+
+
+def _get_committed_refund(db: Session, order_id: int) -> Decimal:
+    total = db.query(func.coalesce(func.sum(AfterSale.refund_amount), 0)).filter(
+        AfterSale.order_id == order_id,
+        AfterSale.type == "return_refund",
+        AfterSale.status.notin_(ACTIVE_AFTER_SALE_EXCLUDED),
+    ).scalar()
+    return Decimal(str(total or 0))
+
+
+def _validate_after_sale_duplicate(db: Session, order_id: int, order_item_id: Optional[int]):
+    if order_item_id is None:
+        existing = db.query(AfterSale).filter(
+            AfterSale.order_id == order_id,
+            AfterSale.status.notin_(ACTIVE_AFTER_SALE_EXCLUDED),
+        ).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="该订单已有进行中或已完成的售后申请")
+        return
+
+    existing_whole = db.query(AfterSale).filter(
+        AfterSale.order_id == order_id,
+        AfterSale.order_item_id.is_(None),
+        AfterSale.status.notin_(ACTIVE_AFTER_SALE_EXCLUDED),
+    ).first()
+    if existing_whole:
+        raise HTTPException(status_code=400, detail="该订单已存在整单售后申请")
+
+    existing_item = db.query(AfterSale).filter(
+        AfterSale.order_item_id == order_item_id,
+        AfterSale.status.notin_(ACTIVE_AFTER_SALE_EXCLUDED),
+    ).first()
+    if existing_item:
+        raise HTTPException(status_code=400, detail="该商品已有售后申请")
+
+
+def _resolve_refund_amount(
+    db: Session,
+    order: Order,
+    order_item: Optional[OrderItem],
+    requested_amount: Optional[float],
+) -> Decimal:
+    paid_cap = _get_paid_cap(db, order)
+    remaining_order = max(Decimal("0"), paid_cap - _get_committed_refund(db, order.id))
+    max_refundable = (
+        min(Decimal(str(order_item.subtotal)), remaining_order)
+        if order_item is not None
+        else remaining_order
+    )
+    if max_refundable <= 0:
+        raise HTTPException(status_code=400, detail="该订单已无可退金额")
+
+    amount = max_refundable if requested_amount is None else Decimal(str(requested_amount))
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="退款金额必须大于 0")
+    if amount > max_refundable:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要管理员权限"
+            status_code=400,
+            detail=f"退款金额不能超过可退上限 ¥{max_refundable:.2f}",
         )
-    return current_user
+    return amount
 
 
 def generate_after_sale_no():
@@ -65,19 +123,14 @@ def apply_after_sale(
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """
-    申请售后
-    """
-    # 检查订单是否存在
-    order = db.query(Order).filter(Order.id == request.order_id).first()
+    """申请售后（校验归属、防重复申请、限制退款上限）"""
+    order = db.query(Order).filter(Order.id == request.order_id).with_for_update().first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
 
-    # 检查是否为自己的订单
     if order.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权操作此订单")
 
-    # 检查订单状态（已支付、已发货、已送达、已完成才能申请售后）
     allowed_statuses = ["paid", "shipped", "delivered", "completed"]
     if order.status not in allowed_statuses:
         raise HTTPException(
@@ -85,7 +138,7 @@ def apply_after_sale(
             detail=f"订单状态为{order.status}，不允许申请售后"
         )
 
-    # 如果指定了订单项，检查是否存在
+    order_item = None
     if request.order_item_id:
         order_item = db.query(OrderItem).filter(
             OrderItem.id == request.order_item_id,
@@ -94,19 +147,12 @@ def apply_after_sale(
         if not order_item:
             raise HTTPException(status_code=404, detail="订单项不存在")
 
-        # 检查是否已有售后申请
-        existing = db.query(AfterSale).filter(
-            AfterSale.order_item_id == request.order_item_id,
-            AfterSale.status.notin_(["rejected", "cancelled"])
-        ).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="该商品已有售后申请")
+    _validate_after_sale_duplicate(db, order.id, request.order_item_id)
 
-    # 退货退款需要填写退款金额
-    if request.type == "return_refund" and not request.refund_amount:
-        raise HTTPException(status_code=400, detail="退货退款需填写退款金额")
+    refund_amount = Decimal("0")
+    if request.type == "return_refund":
+        refund_amount = _resolve_refund_amount(db, order, order_item, request.refund_amount)
 
-    # 创建售后记录
     after_sale = AfterSale(
         after_sale_no=generate_after_sale_no(),
         order_id=request.order_id,
@@ -116,7 +162,7 @@ def apply_after_sale(
         reason=request.reason,
         description=request.description,
         images=request.images,
-        refund_amount=request.refund_amount or 0,
+        refund_amount=refund_amount,
         status="pending"
     )
 
@@ -145,13 +191,10 @@ def get_after_sales(
     """
     获取售后列表（用户看自己的，管理员看所有）
     """
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-
     query = db.query(AfterSale)
 
     # 普通用户只能看自己的
-    if user.role != "admin":
+    if current_user["role"] != "admin":
         query = query.filter(AfterSale.user_id == current_user["user_id"])
 
     if type:
@@ -216,15 +259,12 @@ def get_after_sale_detail(
     """
     获取售后详情
     """
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-
     after_sale = db.query(AfterSale).filter(AfterSale.id == after_sale_id).first()
     if not after_sale:
         raise HTTPException(status_code=404, detail="售后记录不存在")
 
     # 普通用户只能看自己的
-    if user.role != "admin" and after_sale.user_id != current_user["user_id"]:
+    if current_user["role"] != "admin" and after_sale.user_id != current_user["user_id"]:
         raise HTTPException(status_code=403, detail="无权查看此售后记录")
 
     # 获取订单信息
@@ -308,33 +348,28 @@ def process_after_sale(
     current_user: dict = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
-    """
-    处理售后（管理员审批/拒绝）
-    """
-    after_sale = db.query(AfterSale).filter(AfterSale.id == after_sale_id).first()
+    """处理售后（管理员审批/拒绝，审批时校验累计退款不超实付金额）"""
+    after_sale = db.query(AfterSale).filter(AfterSale.id == after_sale_id).with_for_update().first()
     if not after_sale:
         raise HTTPException(status_code=404, detail="售后记录不存在")
 
     if after_sale.status not in ["pending", "processing"]:
         raise HTTPException(status_code=400, detail="当前状态不允许处理")
 
+    if request.action == "approve" and after_sale.type == "return_refund":
+        payment = db.query(Payment).filter(
+            Payment.order_id == after_sale.order_id,
+            Payment.status.in_(["success", "refunded"]),
+        ).with_for_update().first()
+        if payment:
+            new_refund = Decimal(str(payment.refund_amount or 0)) + Decimal(str(after_sale.refund_amount or 0))
+            if new_refund > Decimal(str(payment.amount)):
+                raise HTTPException(status_code=400, detail="累计退款金额超过订单实付金额")
+            payment.refund_amount = new_refund
+
     after_sale.admin_remark = request.admin_remark
     after_sale.processed_at = datetime.now()
-
-    if request.action == "approve":
-        after_sale.status = "approved"
-
-        # 如果是退货退款，更新支付记录的退款金额
-        if after_sale.type == "return_refund":
-            payment = db.query(Payment).filter(
-                Payment.order_id == after_sale.order_id,
-                Payment.status == "success"
-            ).first()
-            if payment:
-                payment.refund_amount = (payment.refund_amount or 0) + after_sale.refund_amount
-
-    elif request.action == "reject":
-        after_sale.status = "rejected"
+    after_sale.status = "approved" if request.action == "approve" else "rejected"
 
     db.commit()
     db.refresh(after_sale)
@@ -352,10 +387,8 @@ def complete_after_sale(
     current_user: dict = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
-    """
-    完成售后（管理员确认退款已执行）
-    """
-    after_sale = db.query(AfterSale).filter(AfterSale.id == after_sale_id).first()
+    """完成售后（管理员确认执行，仅在整单退完时将订单/支付置为已退款）"""
+    after_sale = db.query(AfterSale).filter(AfterSale.id == after_sale_id).with_for_update().first()
     if not after_sale:
         raise HTTPException(status_code=404, detail="售后记录不存在")
 
@@ -365,12 +398,43 @@ def complete_after_sale(
     after_sale.status = "completed"
     after_sale.completed_at = datetime.now()
 
-    # 如果是退货退款，更新订单状态
     if after_sale.type == "return_refund":
-        order = db.query(Order).filter(Order.id == after_sale.order_id).first()
-        if order:
+        order = db.query(Order).filter(Order.id == after_sale.order_id).with_for_update().first()
+        payment = db.query(Payment).filter(
+            Payment.order_id == after_sale.order_id,
+            Payment.status.in_(["success", "refunded"]),
+        ).with_for_update().first()
+
+        is_full_refund = _is_order_fully_refunded(db, order, after_sale, payment)
+        if payment and Decimal(str(payment.refund_amount or 0)) >= Decimal(str(payment.amount)):
+            payment.status = "refunded"
+        if order and is_full_refund:
             order.status = "refunded"
 
     db.commit()
 
     return success_response(message="售后已完成")
+
+
+def _is_order_fully_refunded(
+    db: Session,
+    order: Optional[Order],
+    current_after_sale: AfterSale,
+    payment: Optional[Payment],
+) -> bool:
+    """判断本次售后完成后整单是否已全部退款"""
+    if not order:
+        return False
+    if current_after_sale.order_item_id is None:
+        return True
+    if payment and Decimal(str(payment.refund_amount or 0)) >= Decimal(str(payment.amount)):
+        return True
+
+    total_items = db.query(func.count(OrderItem.id)).filter(OrderItem.order_id == order.id).scalar() or 0
+    refunded_items = db.query(func.count(func.distinct(AfterSale.order_item_id))).filter(
+        AfterSale.order_id == order.id,
+        AfterSale.type == "return_refund",
+        AfterSale.status == "completed",
+        AfterSale.order_item_id.isnot(None),
+    ).scalar() or 0
+    return total_items > 0 and refunded_items >= total_items

@@ -52,7 +52,7 @@
             </el-descriptions>
           </div>
 
-          <div class="product-actions">
+          <div class="product-actions" v-if="!userStore.isAdmin">
             <el-input-number
               v-model="quantity"
               :min="1"
@@ -69,7 +69,11 @@
             >
               加入购物车
             </el-button>
-            <el-button size="large">收藏</el-button>
+          </div>
+          <div class="product-actions" v-else>
+            <el-button type="primary" size="large" @click="$router.push(`/products/${product.id}/edit`)">
+              编辑商品
+            </el-button>
           </div>
         </div>
       </div>
@@ -85,9 +89,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getProduct } from '@/api/products'
 import { addToCart } from '@/api/orders'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const product = ref(null)
 const quantity = ref(1)
 const addingToCart = ref(false)

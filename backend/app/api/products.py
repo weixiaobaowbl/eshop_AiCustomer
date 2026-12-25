@@ -6,29 +6,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from app.database import get_db
 from app.models.product import Product, Category
-from app.api.auth import get_current_user
+from app.api.auth import get_current_user, get_current_admin_user
 from app.utils.response import success_response
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from decimal import Decimal
 
 router = APIRouter()
-
-
-# 依赖注入：检查是否为管理员
-def get_current_admin_user(
-    current_user: dict = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """检查当前用户是否为管理员"""
-    from app.models.user import User
-    user = db.query(User).filter(User.id == current_user["user_id"]).first()
-    if not user or user.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要管理员权限"
-        )
-    return current_user
 
 
 # 请求/响应模型

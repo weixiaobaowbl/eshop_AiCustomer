@@ -1,16 +1,17 @@
 """
 用户行为 API
 """
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import Optional
-from datetime import datetime
 
 from app.database import get_db
-from app.api.auth import get_current_user
-from app.utils.response import success_response, error_response
+from app.api.auth import get_current_admin_user
+from app.utils.response import success_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -22,7 +23,7 @@ def get_browsing_history(
     page_size: int = Query(20, ge=1, le=100),
     user_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取浏览记录"""
     try:
@@ -82,8 +83,11 @@ def get_browsing_history(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("用户行为查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 # ============ 收藏记录 ============
@@ -95,7 +99,7 @@ def get_favorites(
     user_id: Optional[int] = Query(None),
     status: Optional[str] = Query("active"),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取收藏列表"""
     try:
@@ -156,8 +160,11 @@ def get_favorites(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("用户行为查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 # ============ 搜索历史 ============
@@ -168,7 +175,7 @@ def get_search_history(
     page_size: int = Query(20, ge=1, le=100),
     user_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取搜索历史"""
     try:
@@ -219,8 +226,11 @@ def get_search_history(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("用户行为查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")
 
 
 # ============ 统计 ============
@@ -228,7 +238,7 @@ def get_search_history(
 @router.get("/stats/overview")
 def get_behavior_stats(
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_admin_user)
 ):
     """获取用户行为统计"""
     try:
@@ -283,5 +293,8 @@ def get_behavior_stats(
         }
 
         return success_response(data=data)
-    except Exception as e:
-        return error_response(message=f"查询失败: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("用户行为查询失败")
+        raise HTTPException(status_code=500, detail="查询失败，请稍后重试")

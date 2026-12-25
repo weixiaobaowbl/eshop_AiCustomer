@@ -86,6 +86,7 @@
               <el-option label="知识检索 (rag)" value="rag" />
               <el-option label="意图识别 (intent)" value="intent" />
               <el-option label="Agent 调试 (test)" value="test" />
+              <el-option label="数据分析 (analysis)" value="analysis" />
             </el-select>
             <el-select v-model="filters.status" clearable placeholder="状态" size="small" style="width: 110px" @change="loadLogs(1)">
               <el-option label="成功" value="success" />
@@ -129,8 +130,9 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
+import { ElMessage } from 'element-plus'
 import { getStatistics } from '@/api/dashboard'
-import { getMonitorExportUrl, getMonitorLogs, getMonitorOverview } from '@/api/monitor'
+import { exportMonitorReport, getMonitorLogs, getMonitorOverview } from '@/api/monitor'
 
 const loading = ref(false)
 const loadingLogs = ref(false)
@@ -220,8 +222,20 @@ const loadAll = async () => {
   }
 }
 
-const handleExport = () => {
-  window.open(getMonitorExportUrl(), '_blank')
+const handleExport = async () => {
+  try {
+    const blob = await exportMonitorReport()
+    const url = URL.createObjectURL(new Blob([blob], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'agent_monitor_report.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  } catch {
+    ElMessage.error('导出报表失败')
+  }
 }
 
 onMounted(loadAll)

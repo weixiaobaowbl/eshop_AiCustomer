@@ -8,27 +8,25 @@ from app.database import get_db
 from app.models.product import Product
 from app.models.order import Order
 from app.models.user import User
+from app.api.auth import get_current_admin_user
 from app.utils.response import success_response
 
 router = APIRouter()
 
 
 @router.get("/statistics")
-def get_statistics(db: Session = Depends(get_db)):
+def get_statistics(
+    current_user: dict = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
     """
-    获取首页统计数据
+    获取管理后台首页统计数据（管理员）
     """
-    # 商品总数
     product_count = db.query(func.count(Product.id)).scalar()
-
-    # 订单总数
     order_count = db.query(func.count(Order.id)).scalar()
-
-    # 用户总数
     user_count = db.query(func.count(User.id)).scalar()
-
-    # Agent 数量（暂时硬编码，后续会实现）
-    agent_count = 3
+    # 售前、售后、技术支持、数据分析 4 个 Agent
+    agent_count = 4
 
     return success_response(data={
         "product_count": product_count,

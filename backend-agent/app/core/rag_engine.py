@@ -3,8 +3,10 @@ RAG 知识库引擎（ChromaDB 持久化向量存储）
 负责知识库 CRUD、多格式文档上传/删除/移动、向量持久化检索（相似度 / MMR）与 RAG 问答生成
 """
 import json
+import os
 import re
 import shutil
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -53,6 +55,11 @@ def _safe_filename(filename: str) -> str:
     return name
 
 
+def _make_doc_id(kb_id: str, filename: str) -> str:
+    """使用完整文件名生成 doc_id，避免同名不同后缀文件互相覆盖"""
+    return f"{kb_id}_{filename}"
+
+
 class RAGEngine:
     def __init__(self, base_dir: Optional[Path] = None, persist_dir: Optional[Path] = None):
         self.base_dir = (base_dir or settings.knowledge_base_path).resolve()
@@ -75,13 +82,12 @@ class RAGEngine:
             name=self.collection_name,
             metadata={"hnsw:space": "cosine", "embedding_mode": embedding_service.mode},
         )
-        # Embedding 模式变化时向量维度可能不同，需重建集合避免写入维度冲突
+        # 模式变更时不静默删库，仅记录告警并提示管理员手动触发重建索引
         recorded_mode = (collection.metadata or {}).get("embedding_mode")
-        if recorded_mode and recorded_mode != embedding_service.mode:
-            self._client.delete_collection(self.collection_name)
-            collection = self._client.get_or_create_collection(
-                name=self.collection_name,
-                metadata={"hnsw:space": "cosine", "embedding_mode": embedding_service.mode},
+        if recorded_mode and recorded_mode != embedding_service.mode and collection.count() > 0:
+            print(
+                f"[WARN] ChromaDB collection embedding_mode ({recorded_mode}) != "
+                f"current mode ({embedding_service.mode}). Call POST /api/knowledge/rebuild to re-index."
             )
         return collection
 
@@ -156,29 +162,40 @@ class RAGEngine:
                 mtimes[(kb_id, doc_name)] = int(meta.get("file_mtime", 0))
         return mtimes
 
-    def _index_single_file(self, kb_id: str, file_path: Path) -> int:
+    def _index_single_file(
+        self,
+        kb_id: str,
+        file_path: Path,
+        document_name: Optional[str] = None,
+        raise_on_error: bool = False,
+    ) -> int:
+        """先解析、分块并向量化，确认成功后再 upsert 并清理多余旧 chunk，防止失败时丢失旧索引"""
         kb_name = self.knowledge_bases[kb_id]["name"]
-        self._remove_document_vectors(kb_id, file_path.name)
+        doc_name = document_name or file_path.name
 
         try:
             content = extract_text_from_file(file_path)
+            chunks = split_text(content, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
+            vectors = embedding_service.embed(chunks) if chunks else None
         except Exception as exc:
-            print(f"[WARN] Skip unreadable file {file_path.name}: {exc}")
+            if raise_on_error:
+                raise
+            print(f"[WARN] Skip unreadable/unembeddable file {doc_name}: {exc}")
             return 0
 
-        chunks = split_text(content, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
+        existing_ids = self._get_document_chunk_ids(kb_id, doc_name)
         if not chunks:
+            if existing_ids:
+                self._collection.delete(ids=existing_ids)
             return 0
 
-        doc_id = f"{kb_id}_{file_path.stem}"
+        doc_id = _make_doc_id(kb_id, doc_name)
         mtime = int(file_path.stat().st_mtime)
-        vectors = embedding_service.embed(chunks)
-
         ids = [f"{doc_id}_chunk_{idx}" for idx in range(len(chunks))]
         metadatas = [
             {
                 "document_id": doc_id,
-                "document_name": file_path.name,
+                "document_name": doc_name,
                 "knowledge_base_id": kb_id,
                 "knowledge_base_name": kb_name,
                 "chunk_index": idx,
@@ -193,7 +210,20 @@ class RAGEngine:
             embeddings=vectors.tolist(),
             metadatas=metadatas,
         )
+
+        stale_ids = [cid for cid in existing_ids if cid not in set(ids)]
+        if stale_ids:
+            self._collection.delete(ids=stale_ids)
         return len(chunks)
+
+    def _get_document_chunk_ids(self, kb_id: str, document_name: str) -> List[str]:
+        if self._collection.count() == 0:
+            return []
+        data = self._collection.get(
+            where={"$and": [{"knowledge_base_id": kb_id}, {"document_name": document_name}]},
+            include=[],
+        )
+        return list(data.get("ids") or [])
 
     def _remove_document_vectors(self, kb_id: str, document_name: str):
         if self._collection.count() == 0:
@@ -304,7 +334,7 @@ class RAGEngine:
                 continue
             stat = file_path.stat()
             docs.append({
-                "id": f"{kb_id}_{file_path.stem}",
+                "id": _make_doc_id(kb_id, file_path.name),
                 "name": file_path.name,
                 "knowledge_base_id": kb_id,
                 "file_path": str(file_path),
@@ -330,7 +360,7 @@ class RAGEngine:
             chunks = split_text(content, settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
 
         return {
-            "id": f"{kb_id}_{file_path.stem}",
+            "id": _make_doc_id(kb_id, safe_name),
             "name": safe_name,
             "content": content,
             "chunks": chunks,
@@ -364,15 +394,26 @@ class RAGEngine:
         kb_dir = self.base_dir / kb_id
         kb_dir.mkdir(parents=True, exist_ok=True)
         file_path = kb_dir / safe_name
-        file_path.write_bytes(content_bytes)
+        temp_path = kb_dir / f".tmp_{uuid.uuid4().hex}_{safe_name}"
 
-        chunk_count = self._index_single_file(kb_id, file_path)
+        # 先写入临时文件并完成解析和向量化，成功后再原子替换目标文件
+        temp_path.write_bytes(content_bytes)
+        try:
+            chunk_count = self._index_single_file(
+                kb_id, temp_path, document_name=safe_name, raise_on_error=True
+            )
+            os.replace(temp_path, file_path)
+        except Exception:
+            if temp_path.exists():
+                temp_path.unlink()
+            raise
+
         self.knowledge_bases[kb_id]["updated_at"] = _now_str()
         self._save_metadata()
 
         stat = file_path.stat()
         return {
-            "id": f"{kb_id}_{file_path.stem}",
+            "id": _make_doc_id(kb_id, safe_name),
             "name": safe_name,
             "knowledge_base_id": kb_id,
             "file_size": stat.st_size,

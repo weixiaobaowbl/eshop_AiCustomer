@@ -43,10 +43,11 @@ class QueryLogisticsArgs(BaseModel):
 class ApplyAfterSaleArgs(BaseModel):
     order_id: Optional[int] = Field(None, ge=1, description="订单 ID（与 order_no 二选一）")
     order_no: Optional[str] = Field(None, description="订单号（与 order_id 二选一）")
+    order_item_id: Optional[int] = Field(None, ge=1, description="指定商品订单项 ID（可选，留空为整单售后）")
     after_sale_type: str = Field("return_refund", description="售后类型：return_refund（退货退款）或 exchange（换货）")
     reason: str = Field("用户申请退换货", description="退换货原因")
     description: Optional[str] = Field(None, description="补充问题描述")
-    refund_amount: Optional[float] = Field(None, description="退款金额（留空自动取订单金额）")
+    refund_amount: Optional[float] = Field(None, gt=0, description="退款金额（留空由后端按可退上限自动计算）")
 
 
 class GetAfterSalesArgs(BaseModel):
@@ -180,13 +181,14 @@ async def apply_after_sale(
     token: Optional[str] = None,
     order_id: Optional[int] = None,
     order_no: Optional[str] = None,
+    order_item_id: Optional[int] = None,
     after_sale_type: str = "return_refund",
     reason: str = "用户申请退换货",
     description: Optional[str] = None,
     refund_amount: Optional[float] = None,
 ) -> dict:
     resolved_order_id = order_id
-    resolved_amount = refund_amount
+    order_total: Optional[float] = None
 
     if resolved_order_id is None and order_no:
         found = await query_orders(token=token, order_no=order_no)
@@ -194,23 +196,30 @@ async def apply_after_sale(
             raise RuntimeError(f"未找到订单号 {order_no}")
         order_obj = found["items"][0]
         resolved_order_id = order_obj["id"]
-        if resolved_amount is None:
-            resolved_amount = float(order_obj.get("total_amount", 0))
+        order_total = float(order_obj.get("total_amount", 0))
 
     if resolved_order_id is None:
         raise RuntimeError("请提供有效的订单 ID 或订单号")
 
-    if after_sale_type == "return_refund" and not resolved_amount:
-        detail = await get_order_detail(token=token, order_id=resolved_order_id)
-        resolved_amount = float(detail.get("total_amount", 0))
+    # 限制 LLM 传入金额不得超过订单总额；留空时由后端按实付金额自动计算
+    if refund_amount is not None:
+        if order_total is None:
+            detail = await get_order_detail(token=token, order_id=resolved_order_id)
+            order_total = float(detail.get("total_amount", 0))
+        if refund_amount <= 0 or refund_amount > order_total:
+            raise RuntimeError(f"退款金额必须在 (0, {order_total:.2f}] 范围内")
 
-    payload = {
+    payload: Dict[str, Any] = {
         "order_id": resolved_order_id,
         "type": after_sale_type,
         "reason": reason,
         "description": description or reason,
-        "refund_amount": resolved_amount,
     }
+    if order_item_id is not None:
+        payload["order_item_id"] = order_item_id
+    if after_sale_type == "return_refund" and refund_amount is not None:
+        payload["refund_amount"] = refund_amount
+
     return await _eshop_request("POST", "/api/after-sales/apply", token=token, json_body=payload)
 
 

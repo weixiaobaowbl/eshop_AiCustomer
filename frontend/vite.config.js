@@ -9,5 +9,18 @@ export default defineConfig({
     alias: {
       '@': path.resolve(import.meta.dirname, 'src')
     }
+  },
+  server: {
+    proxy: {
+      '/agent-api': {
+        target: 'http://localhost:8001',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/agent-api/, '/api')
+      },
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true
+      }
+    }
   }
 })

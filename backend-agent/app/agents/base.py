@@ -89,43 +89,13 @@ class BaseAgent:
             yield {"event": "sources", "data": sources}
 
         if llm_client.is_configured:
-            streamed = await self._try_stream_llm(message, history, sources, cfg, token)
-            if streamed is not None:
-                tool_calls, lc_messages, preset_reply = streamed
-                if tool_calls:
-                    yield {"event": "tool_calls", "data": tool_calls}
-
-                full_reply = ""
-                if preset_reply is not None:
-                    full_reply = preset_reply
-                    for piece in _chunk_for_stream(preset_reply):
-                        yield {"event": "delta", "data": piece}
-                        await asyncio.sleep(0.01)
-                else:
-                    llm = llm_client.create_chat_model(
-                        temperature=cfg["temperature"],
-                        max_tokens=cfg["max_tokens"],
-                        streaming=True,
-                    )
-                    async for chunk in llm.astream(lc_messages):
-                        if chunk.content:
-                            text_piece = str(chunk.content)
-                            full_reply += text_piece
-                            yield {"event": "delta", "data": text_piece}
-
-                if full_reply:
-                    yield {
-                        "event": "result",
-                        "data": {
-                            "reply": full_reply.strip(),
-                            "agent_type": self.agent_type,
-                            "agent_name": cfg["name"],
-                            "sources": sources,
-                            "tool_calls": tool_calls,
-                            "mode": "llm",
-                        },
-                    }
-                    return
+            stream_done = False
+            async for evt in self._stream_llm_with_tools(message, history, sources, cfg, token):
+                if evt["event"] == "result":
+                    stream_done = True
+                yield evt
+            if stream_done:
+                return
 
         tool_calls = await self.run_local_tools(message, history, token, set(cfg.get("tools", [])))
         if tool_calls:
@@ -193,39 +163,81 @@ class BaseAgent:
             print(f"[WARN] Function calling failed for {self.agent_type}: {exc}")
             return None, tool_calls_log
 
-    async def _try_stream_llm(
+    async def _stream_llm_with_tools(
         self,
         message: str,
         history: List[Dict[str, str]],
         sources: List[dict],
         cfg: dict,
         token: Optional[str],
-    ) -> Optional[tuple[List[dict], List[BaseMessage], Optional[str]]]:
-        """流式前先执行工具规划循环；返回 (tool_calls, 待流式消息列表, 或已直接生成的回复)"""
+    ) -> AsyncIterator[dict]:
+        """真流式 Function Calling 循环：使用 astream 实时推送 LLM 生成的文本块"""
         tool_calls_log: List[dict] = []
         lc_tools = tool_registry.build_langchain_tools(cfg.get("tools", []), token=token, recorder=tool_calls_log)
-        lc_messages = self._build_lc_messages(message, history, sources, cfg["system_prompt"])
-        if not lc_tools:
-            return tool_calls_log, lc_messages, None
-
         tool_map = {t.name: t for t in lc_tools}
+        lc_messages = self._build_lc_messages(message, history, sources, cfg["system_prompt"])
+
         try:
             llm = llm_client.create_chat_model(
                 temperature=cfg["temperature"],
                 max_tokens=cfg["max_tokens"],
+                streaming=True,
             )
-            bound_llm = llm.bind_tools(lc_tools)
+            bound_llm = llm.bind_tools(lc_tools) if lc_tools else llm
+
             for _ in range(MAX_TOOL_ROUNDS):
-                ai_msg = await bound_llm.ainvoke(lc_messages)
-                lc_messages.append(ai_msg)
-                if not ai_msg.tool_calls:
-                    # 无需工具或已拿到最终文本：若有工具调用则直接流式输出最终轮，否则返回该文本分块流式输出
-                    return tool_calls_log, lc_messages, str(ai_msg.content).strip()
-                await self._append_tool_results(lc_messages, ai_msg.tool_calls, tool_map)
-            return tool_calls_log, lc_messages, None
+                agg = None
+                round_text = ""
+                async for chunk in bound_llm.astream(lc_messages):
+                    agg = chunk if agg is None else agg + chunk
+                    if chunk.content:
+                        piece = str(chunk.content)
+                        round_text += piece
+                        yield {"event": "delta", "data": piece}
+
+                if agg is None:
+                    return
+                lc_messages.append(agg)
+
+                if not agg.tool_calls:
+                    if round_text.strip():
+                        yield self._build_stream_result(round_text.strip(), cfg, sources, tool_calls_log)
+                    return
+
+                await self._append_tool_results(lc_messages, agg.tool_calls, tool_map)
+                if tool_calls_log:
+                    yield {"event": "tool_calls", "data": list(tool_calls_log)}
+
+            final_text = ""
+            async for chunk in llm.astream(lc_messages):
+                if chunk.content:
+                    piece = str(chunk.content)
+                    final_text += piece
+                    yield {"event": "delta", "data": piece}
+
+            if final_text.strip():
+                yield self._build_stream_result(final_text.strip(), cfg, sources, tool_calls_log)
         except Exception as exc:
             print(f"[WARN] Stream tool-loop failed for {self.agent_type}: {exc}")
-            return None
+
+    def _build_stream_result(
+        self,
+        reply: str,
+        cfg: dict,
+        sources: List[dict],
+        tool_calls: List[dict],
+    ) -> dict:
+        return {
+            "event": "result",
+            "data": {
+                "reply": reply,
+                "agent_type": self.agent_type,
+                "agent_name": cfg["name"],
+                "sources": sources,
+                "tool_calls": tool_calls,
+                "mode": "llm",
+            },
+        }
 
     async def _append_tool_results(
         self,

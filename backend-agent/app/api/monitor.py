@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.core import monitor
 from app.database import get_db
+from app.utils.auth import get_current_admin_user
 from app.utils.response import success_response
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 
 
 @router.get("/overview", summary="获取 Agent 系统运行监控概览")
@@ -20,7 +21,7 @@ def get_overview(db: Session = Depends(get_db)):
 
 @router.get("/logs", summary="分页查询调用与错误日志")
 def get_logs(
-    log_type: Optional[str] = Query(None, pattern="^(chat|rag|intent|test)$"),
+    log_type: Optional[str] = Query(None, pattern="^(chat|rag|intent|test|analysis)$"),
     status: Optional[str] = Query(None, pattern="^(success|error)$"),
     agent_type: Optional[str] = Query(None),
     page: int = Query(1, ge=1),

@@ -91,6 +91,7 @@ def _local_embed_one(text: str) -> np.ndarray:
 class EmbeddingService:
     def __init__(self):
         self.mode = self._detect_mode()
+        self.degraded = False
 
     def _detect_mode(self) -> str:
         if _is_real_key(settings.DASHSCOPE_API_KEY):
@@ -104,30 +105,27 @@ class EmbeddingService:
             return np.zeros((0, LOCAL_DIM), dtype=np.float32)
 
         if self.mode == "dashscope":
-            remote = self._call_openai_compat(
+            return self._call_openai_compat(
                 base_url=settings.DASHSCOPE_BASE_URL.rstrip("/"),
                 api_key=settings.DASHSCOPE_API_KEY,
                 model=settings.EMBEDDING_MODEL,
                 texts=texts,
             )
-            if remote is not None:
-                return remote
 
         if self.mode == "openai":
-            remote = self._call_openai_compat(
+            return self._call_openai_compat(
                 base_url=settings.OPENAI_API_BASE.rstrip("/"),
                 api_key=settings.OPENAI_API_KEY,
                 model="text-embedding-ada-002",
                 texts=texts,
             )
-            if remote is not None:
-                return remote
 
         return np.stack([_local_embed_one(t) for t in texts], axis=0)
 
     def _call_openai_compat(
         self, base_url: str, api_key: str, model: str, texts: List[str], batch_size: int = 10
-    ) -> np.ndarray | None:
+    ) -> np.ndarray:
+        """远程调用失败时抛出异常而不永久降级 self.mode，避免与持久化向量维度冲突"""
         try:
             all_embeddings: List[List[float]] = []
             with httpx.Client(timeout=30.0) as client:
@@ -145,11 +143,12 @@ class EmbeddingService:
             arr = np.array(all_embeddings, dtype=np.float32)
             norms = np.linalg.norm(arr, axis=1, keepdims=True)
             norms[norms == 0] = 1.0
+            self.degraded = False
             return arr / norms
         except Exception as exc:
-            print(f"[WARN] Remote embedding failed ({exc}), falling back to local embedding")
-            self.mode = "local"
-            return None
+            self.degraded = True
+            print(f"[WARN] Remote embedding failed ({exc}); keeping mode={self.mode} for retry")
+            raise RuntimeError(f"远程 Embedding 服务调用失败，请稍后重试: {exc}") from exc
 
 
 embedding_service = EmbeddingService()
