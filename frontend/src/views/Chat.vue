@@ -181,9 +181,9 @@ const streamingActive = ref(false)
 const viewportRef = ref(null)
 
 const starterPrompts = [
-  { type: 'presales', label: '售前咨询', text: '推荐一款适合学生的笔记本或平板，顺便查一下 iPhone 15 Pro 多少钱' },
-  { type: 'aftersales', label: '售后查询', text: '我的订单什么时候发货？另外如何申请退货？' },
-  { type: 'techsupport', label: '技术支持', text: '智能设备报错 code 123 怎么排查解决？' }
+  { type: 'presales', label: '售前咨询', text: '推荐一款300元左右前后双摄行车记录仪，顺便查一下 M2 流媒体多少钱' },
+  { type: 'aftersales', label: '售后查询', text: '我的订单什么时候发货？另外如何申请退换货？' },
+  { type: 'techsupport', label: '技术支持', text: '行车记录仪报错 code 123 怎么排查解决？' }
 ]
 
 const renderMarkdown = text => md.render(text || '')

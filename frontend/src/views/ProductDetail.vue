@@ -6,7 +6,7 @@
       <div class="product-content">
         <div class="product-images">
           <el-image
-            :src="product.main_image || 'https://via.placeholder.com/600x600'"
+            :src="product.main_image || '/images/products/default.svg'"
             fit="cover"
             style="width: 100%; height: 500px; border-radius: 8px"
           />

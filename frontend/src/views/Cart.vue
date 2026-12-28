@@ -20,7 +20,7 @@
             <template #default="{ row }">
               <div class="product-info">
                 <el-image
-                  :src="row.main_image || 'https://via.placeholder.com/80'"
+                  :src="row.main_image || '/images/products/default.svg'"
                   style="width: 80px; height: 80px"
                   fit="cover"
                 />

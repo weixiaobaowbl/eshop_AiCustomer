@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+  <rect width="480" height="360" rx="18" fill="#0f172a"/>
+  <rect x="24" y="22" width="128" height="28" rx="14" fill="#6366f1" opacity="0.22" stroke="#6366f1"/>
+  <text x="88" y="41" fill="#f8fafc" font-size="13" font-weight="600" text-anchor="middle" font-family="sans-serif">大容量卡</text>
+  <rect x="175" y="96" width="130" height="118" rx="12" fill="#1e293b" stroke="#6366f1" stroke-width="3"/><rect x="195" y="114" width="90" height="36" rx="4" fill="#6366f1" opacity="0.25"/><text x="240" y="138" fill="#f8fafc" font-size="15" font-weight="700" text-anchor="middle" font-family="sans-serif">U3 V30</text><text x="240" y="182" fill="#6366f1" font-size="18" font-weight="700" text-anchor="middle" font-family="sans-serif">高耐久行车卡</text>
+  <text x="240" y="268" fill="#f8fafc" font-size="21" font-weight="700" text-anchor="middle" font-family="sans-serif">耐高温行车记录仪专用卡 128G</text>
+  <text x="240" y="298" fill="#94a3b8" font-size="14" text-anchor="middle" font-family="sans-serif">U3/V30 超大耐久 · 适配三/四路录像</text>
+  <text x="240" y="334" fill="#64748b" font-size="12" text-anchor="middle" font-family="sans-serif">ZHITU 智途车影 · 原装配件示意</text>
+</svg>

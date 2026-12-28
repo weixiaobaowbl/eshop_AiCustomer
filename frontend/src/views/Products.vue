@@ -44,7 +44,7 @@
           <el-card shadow="hover" class="product-card" @click="$router.push(`/products/${product.id}`)">
             <div class="product-image">
               <el-image
-                :src="product.main_image || 'https://via.placeholder.com/300x300'"
+                :src="product.main_image || '/images/products/default.svg'"
                 fit="cover"
                 style="width: 100%; height: 200px"
               />

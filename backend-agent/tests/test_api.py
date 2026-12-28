@@ -64,30 +64,30 @@ def _seed_test_db(db):
     for stmt in ddl_statements:
         db.execute(text(stmt))
 
-    db.execute(text("INSERT INTO categories VALUES (1, '手机数码', 1), (2, '电脑办公', 2)"))
+    db.execute(text("INSERT INTO categories VALUES (1, '迷你隐藏式记录仪', 1), (2, '流媒体后视镜记录仪', 2)"))
     db.execute(text(
         "INSERT INTO products VALUES "
-        "(1, 'iPhone 15 Pro', 7999.0, 50, 1, 'active'),"
-        "(2, 'MacBook Air', 8999.0, 30, 2, 'active'),"
-        "(3, '无线耳机 Pro', 1299.0, 120, 1, 'active')"
+        "(1, '智途车影 S3 4K行车记录仪', 299.0, 50, 1, 'active'),"
+        "(2, '智途车影 M2 10英寸流媒体4K记录仪', 399.0, 30, 2, 'active'),"
+        "(3, '智途车影 原装停车监控降压线', 49.0, 120, 1, 'active')"
     ))
     db.execute(text(
         "INSERT INTO orders VALUES "
-        "(1, 7, 'ORD001', 7999.0, 'completed', 'wechat', '2026-12-01 10:00:00'),"
-        "(2, 7, 'ORD002', 8999.0, 'paid', 'alipay', '2026-12-02 11:00:00'),"
-        "(3, 8, 'ORD003', 2598.0, 'completed', 'wechat', '2026-12-03 12:00:00')"
+        "(1, 7, 'ORD001', 299.0, 'completed', 'wechat', '2026-12-01 10:00:00'),"
+        "(2, 7, 'ORD002', 399.0, 'paid', 'alipay', '2026-12-02 11:00:00'),"
+        "(3, 8, 'ORD003', 98.0, 'completed', 'wechat', '2026-12-03 12:00:00')"
     ))
     db.execute(text(
         "INSERT INTO order_items VALUES "
-        "(1, 1, 1, 'iPhone 15 Pro', 7999.0, 1, 7999.0),"
-        "(2, 2, 2, 'MacBook Air', 8999.0, 1, 8999.0),"
-        "(3, 3, 3, '无线耳机 Pro', 1299.0, 2, 2598.0)"
+        "(1, 1, 1, '智途车影 S3 4K行车记录仪', 299.0, 1, 299.0),"
+        "(2, 2, 2, '智途车影 M2 10英寸流媒体4K记录仪', 399.0, 1, 399.0),"
+        "(3, 3, 3, '智途车影 原装停车监控降压线', 49.0, 2, 98.0)"
     ))
     db.execute(text(
         "INSERT INTO payments VALUES "
-        "(1, 'PAY001', 1, 7, 7999.0, 'wechat', 'success', 0),"
-        "(2, 'PAY002', 2, 7, 8999.0, 'alipay', 'success', 0),"
-        "(3, 'PAY003', 3, 8, 2598.0, 'wechat', 'success', 0)"
+        "(1, 'PAY001', 1, 7, 299.0, 'wechat', 'success', 0),"
+        "(2, 'PAY002', 2, 7, 399.0, 'alipay', 'success', 0),"
+        "(3, 'PAY003', 3, 8, 98.0, 'wechat', 'success', 0)"
     ))
     db.commit()
 
@@ -170,11 +170,11 @@ def test_knowledge_endpoints_end_to_end(client: TestClient):
     ask_resp = client.post(
         "/api/knowledge/ask",
         headers=admin_headers,
-        json={"query": "iPhone 15 Pro 电池容量是多少？", "knowledge_base_id": "product", "threshold": 0.2},
+        json={"query": "停车监控降压线电瓶电压低于多少伏自动断电？", "knowledge_base_id": "product", "threshold": 0.2},
     )
     assert ask_resp.status_code == 200
     data = ask_resp.json()["data"]
-    assert "3274mAh" in data["answer"]
+    assert "11.6V" in data["answer"]
     assert len(data["sources"]) >= 1
 
     upload_resp = client.post(
@@ -194,9 +194,9 @@ def test_agent_routing_tools_and_multiturn_memory(client: TestClient):
     user_headers = {"Authorization": f"Bearer {_make_token(user_id=7, username='user7')}"}
 
     for msg, expected in [
-        ("推荐一款适合学生的笔记本电脑", "presales"),
-        ("我的订单 ORD202401010001 什么时候发货？", "aftersales"),
-        ("设备报错 code 123 怎么办", "techsupport"),
+        ("推荐一款300元左右前后双摄行车记录仪", "presales"),
+        ("我的订单 ORD202612010001 什么时候发货？", "aftersales"),
+        ("记录仪报错 code 123 怎么办", "techsupport"),
         ("请帮我转人工客服", "handoff"),
     ]:
         r = client.post("/api/agents/intent", headers=admin_headers, json={"message": msg})
@@ -211,13 +211,13 @@ def test_agent_routing_tools_and_multiturn_memory(client: TestClient):
 
     async def fake_search_products(token=None, query=None, **kwargs):
         return {
-            "items": [{"id": 20, "name": "iPhone 15 Pro", "price": 7999.0, "stock": 100, "description": "A17 Pro 芯片"}],
+            "items": [{"id": 5, "name": "智途车影 S3 4K行车记录仪", "price": 299.0, "stock": 310, "description": "F1.6星光夜视前后双摄"}],
             "total": 1,
         }
 
     async def fake_query_orders(token=None, order_no=None, **kwargs):
         return {
-            "items": [{"id": 101, "order_no": order_no or "ORD202401010001", "total_amount": 7999.0, "status": "paid"}],
+            "items": [{"id": 101, "order_no": order_no or "ORD202612010001", "total_amount": 299.0, "status": "paid"}],
             "total": 1,
             "matched_order_no": order_no,
         }
@@ -228,24 +228,24 @@ def test_agent_routing_tools_and_multiturn_memory(client: TestClient):
         chat1 = client.post(
             "/api/agents/chat",
             headers=user_headers,
-            json={"message": "iPhone 15 Pro 多少钱，电池容量怎么样？"},
+            json={"message": "S3 4K前后双摄行车记录仪多少钱？"},
         )
         assert chat1.status_code == 200
         d1 = chat1.json()["data"]
         assert d1["agent_type"] == "presales"
         assert any(t["tool_name"] == "search_products" and t["success"] for t in d1["tool_calls"])
-        assert "7999" in d1["reply"].replace(",", "")
+        assert "299" in d1["reply"].replace(",", "")
         conv_id = d1["conversation_id"]
 
         chat2 = client.post(
             "/api/agents/chat",
             headers=user_headers,
-            json={"conversation_id": conv_id, "message": "帮我查一下订单 ORD202401010001 什么时候发货"},
+            json={"conversation_id": conv_id, "message": "帮我查一下订单 ORD202612010001 什么时候发货"},
         )
         assert chat2.status_code == 200
         d2 = chat2.json()["data"]
         assert d2["agent_type"] == "aftersales"
-        assert "ORD202401010001" in d2["reply"]
+        assert "ORD202612010001" in d2["reply"]
 
         detail = client.get(f"/api/conversations/{conv_id}", headers=user_headers)
         assert detail.status_code == 200
@@ -266,7 +266,7 @@ def test_sse_streaming_chat_and_techsupport_tool(client: TestClient):
         "POST",
         "/api/agents/chat/stream",
         headers=headers,
-        json={"message": "我的扫地机器人报错 code 123 怎么解决？"},
+        json={"message": "我的行车记录仪报错 code 123 怎么解决？"},
     ) as resp:
         assert resp.status_code == 200
         assert "text/event-stream" in resp.headers["content-type"]

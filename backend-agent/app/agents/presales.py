@@ -10,10 +10,10 @@ _PRODUCT_ID_RE = re.compile(r"(?:商品|产品|id|ID)\s*[#：:]?\s*(\d+)")
 _PRICE_MAX_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块)?(?:以内|以下|左右)")
 _PRICE_MIN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块)?以上")
 _KNOWN_KEYWORDS = [
-    "iPhone", "Samsung", "Galaxy", "Huawei", "Mate", "MacBook", "Dell", "XPS",
-    "iPad", "Sony", "AirPods", "Watch", "Switch", "手机", "笔记本", "电脑", "平板",
-    "耳机", "手表", "手环", "扫地机器人", "空气净化器", "咖啡机", "风扇", "牙刷",
-    "连衣裙", "西装", "夹克", "T恤", "跑步鞋", "瑜伽垫", "背包", "牛奶", "坚果", "牛排", "三文鱼", "面膜", "精华",
+    "S1", "S2 Pro", "S2", "S3", "M1", "M2", "M3", "M5", "R1", "R3", "R4",
+    "智途车影", "行车记录仪", "记录仪", "流媒体", "后视镜", "网约车",
+    "单镜头", "双镜头", "前后双摄", "三镜头", "四镜头", "全景",
+    "降压线", "存储卡", "内存卡", "4K", "2K", "夜视", "声控", "ADAS", "倒车影像", "停车监控",
 ]
 
 
@@ -94,7 +94,7 @@ class PresalesAgent(BaseAgent):
             sections.append(f"📘 产品知识库参考（《{top['document_name']}》）：\n{snippet}")
 
         if not sections:
-            return "您好，我是售前顾问！您可以告诉我预算、品类或具体商品名称（如“推荐一款适合学生的笔记本”或“iPhone 15 Pro 多少钱”），我帮您实时查价并推荐。"
+            return "您好，我是售前顾问！您可以告诉我预算、车型场景或型号（如“推荐一款300元左右前后双摄行车记录仪”或“M2 流媒体多少钱”），我帮您实时查价并推荐。"
         return "\n\n".join(sections)
 
     def _format_product_detail(self, product: dict) -> str:
@@ -110,7 +110,7 @@ class PresalesAgent(BaseAgent):
         items = data.get("items", [])
         if not items:
             kw = args.get("query") or "当前条件"
-            return f"在商城实时商品库中暂未找到与“{kw}”完全匹配的商品。您可以尝试换个品类关键词（如手机、笔记本、耳机、平板）。"
+            return f"在商城实时商品库中暂未找到与“{kw}”完全匹配的商品。您可以尝试换个关键词（如行车记录仪、流媒体、网约车、降压线、存储卡）。"
 
         lines = [f"为您在商城实时检索到 {len(items)} 款相关商品："]
         for item in items:

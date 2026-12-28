@@ -14,7 +14,7 @@
               v-model="searchForm.query"
               type="textarea"
               :rows="2"
-              placeholder="例如：iPhone 15 Pro 电池容量是多少？ / 如何退货？ / 设备报错 code 123"
+              placeholder="例如：S3 前后双摄多少钱？ / 降压线低于多少伏断电？ / 记录仪报错 code 123"
             />
           </el-form-item>
           <el-row :gutter="16">

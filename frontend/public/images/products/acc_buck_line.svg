@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+  <rect width="480" height="360" rx="18" fill="#0f172a"/>
+  <rect x="24" y="22" width="128" height="28" rx="14" fill="#eab308" opacity="0.22" stroke="#eab308"/>
+  <text x="88" y="41" fill="#f8fafc" font-size="13" font-weight="600" text-anchor="middle" font-family="sans-serif">原装配件</text>
+  <rect x="150" y="122" width="180" height="72" rx="14" fill="#1e293b" stroke="#eab308" stroke-width="3"/><path d="M90 158 H150 M330 158 H390" stroke="#eab308" stroke-width="6" stroke-linecap="round"/><circle cx="90" cy="158" r="8" fill="#ef4444"/><circle cx="390" cy="158" r="8" fill="#22c55e"/><text x="240" y="164" fill="#f8fafc" font-size="16" font-weight="700" text-anchor="middle" font-family="sans-serif">12V-24V 稳压保护</text>
+  <text x="240" y="268" fill="#f8fafc" font-size="21" font-weight="700" text-anchor="middle" font-family="sans-serif">24小时停车监控专用降压线</text>
+  <text x="240" y="298" fill="#94a3b8" font-size="14" text-anchor="middle" font-family="sans-serif">12V-24V宽压 · 低压断电保护不亏电</text>
+  <text x="240" y="334" fill="#64748b" font-size="12" text-anchor="middle" font-family="sans-serif">ZHITU 智途车影 · 原装配件示意</text>
+</svg>

@@ -14,7 +14,7 @@ from app.core.tool_registry import ToolDefinition, tool_registry
 
 
 class SearchProductsArgs(BaseModel):
-    query: Optional[str] = Field(None, description="商品名称或品类搜索关键词，例如 手机、笔记本、iPhone")
+    query: Optional[str] = Field(None, description="商品名称或品类搜索关键词，例如 行车记录仪、流媒体、降压线、S3")
     category_id: Optional[int] = Field(None, description="商品分类 ID")
     min_price: Optional[float] = Field(None, description="最低价格（元）")
     max_price: Optional[float] = Field(None, description="最高价格（元）")

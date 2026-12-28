@@ -10,6 +10,8 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"
     volumes:
       - eshop_mysql_data:/var/lib/mysql
       - ./database/shop.sql:/docker-entrypoint-initdb.d/01-shop.sql:ro

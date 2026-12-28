@@ -8,7 +8,7 @@ SCHEMA_DESCRIPTIONS = """
 
 1. categories (商品分类表)
    - id: 分类ID (主键)
-   - name: 分类名称（如 手机数码、电脑办公、家用电器 等）
+   - name: 分类名称（如 迷你隐藏式记录仪、流媒体后视镜记录仪、网约车多镜头记录仪、车载原装配件）
    - sort_order: 排序
 
 2. products (商品表)
