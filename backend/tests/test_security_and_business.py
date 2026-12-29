@@ -241,3 +241,39 @@ def test_bug02_after_sale_refund_cap_duplicate_and_partial_status(client_and_db)
 def test_dep02_cors_uses_settings():
     assert len(settings.cors_origins_list) >= 1
     assert "http://localhost:5173" in settings.cors_origins_list
+
+
+def test_admin_staff_permission_management(client_and_db):
+    client, _ = client_and_db
+    admin_h = _auth_header(1, "admin")
+    alice_h = _auth_header(2, "alice")
+
+    # 普通用户禁止访问人员权限管理接口
+    assert client.get("/api/users/admin/list", headers=alice_h).status_code == 403
+    assert client.post(
+        "/api/users/admin/create",
+        headers=alice_h,
+        json={"username": "new_staff", "password": "password123", "nickname": "新员工", "role": "admin"},
+    ).status_code == 403
+
+    # 管理员查询列表并新增员工
+    list_res = client.get("/api/users/admin/list", headers=admin_h)
+    assert list_res.status_code == 200
+    assert list_res.json()["data"]["total"] == 4
+
+    create_res = client.post(
+        "/api/users/admin/create",
+        headers=admin_h,
+        json={"username": "staff_test", "password": "password123", "nickname": "测试运营", "role": "user"},
+    )
+    assert create_res.status_code == 200
+    staff_id = create_res.json()["data"]["id"]
+
+    # 授予管理员权限并注销账号
+    assert client.put(f"/api/users/admin/{staff_id}/role", headers=admin_h, json={"role": "admin"}).status_code == 200
+    assert client.put(f"/api/users/admin/{staff_id}/status", headers=admin_h, json={"status": "inactive"}).status_code == 200
+
+    # 禁止管理员修改自身角色或注销自己
+    assert client.put("/api/users/admin/1/role", headers=admin_h, json={"role": "user"}).status_code == 400
+    assert client.put("/api/users/admin/1/status", headers=admin_h, json={"status": "inactive"}).status_code == 400
+

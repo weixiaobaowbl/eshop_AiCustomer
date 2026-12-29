@@ -297,6 +297,8 @@ onMounted(() => {
 
 .message-content {
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 </style>

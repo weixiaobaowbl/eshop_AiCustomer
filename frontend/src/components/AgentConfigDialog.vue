@@ -18,7 +18,7 @@
         <el-input v-model="form.description" type="textarea" :rows="2" maxlength="300" />
       </el-form-item>
 
-      <el-form-item label="绑定知识库">
+      <el-form-item v-if="agent?.type !== 'analysis'" label="绑定知识库">
         <el-select v-model="form.knowledge_base_id" clearable placeholder="不绑定知识库" style="width: 100%">
           <el-option
             v-for="kb in knowledgeBases"
@@ -55,7 +55,7 @@
         </el-col>
       </el-row>
 
-      <el-row :gutter="16">
+      <el-row v-if="agent?.type !== 'analysis'" :gutter="16">
         <el-col :span="12">
           <el-form-item label="检索 Top-K">
             <el-input-number v-model="form.top_k" :min="1" :max="10" style="width: 100%" />

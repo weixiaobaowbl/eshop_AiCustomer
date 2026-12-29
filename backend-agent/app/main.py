@@ -8,6 +8,7 @@ import uvicorn
 
 from app.config import settings
 from app.database import ensure_tables
+from app.core.aem_telemetry import aem_reporter
 from app.core.rag_engine import rag_engine
 import app.tools.eshop_tools  # noqa: F401 触发工具注册
 from app.api import agents, analysis, conversations, knowledge, monitor
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
     ensure_tables()
     rag_engine.load_all_documents()
     yield
+    aem_reporter.close()
 
 
 app = FastAPI(

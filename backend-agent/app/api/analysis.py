@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.analysis_agent import analysis_agent
 from app.core import monitor
+from app.core.aem_telemetry import aem_reporter
 from app.core.schema_descriptions import ANALYSIS_PRESETS, SCHEMA_SUMMARY
 from app.database import get_db
 from app.utils.auth import get_current_admin_user
@@ -58,6 +59,9 @@ async def query_analysis(
             agent_type="analysis", user_id=current_user["user_id"], status="error",
             query_preview=payload.question, error_message=str(exc),
         )
+        aem_reporter.report_analysis(
+            question=payload.question, latency_ms=elapsed, status="ERROR", error_message=str(exc),
+        )
         raise HTTPException(status_code=500, detail="数据分析失败，请稍后重试")
 
     elapsed = int((time.perf_counter() - started) * 1000)
@@ -68,12 +72,29 @@ async def query_analysis(
             mode=result.get("mode", "local"), query_preview=payload.question,
             error_message=result.get("error"),
         )
+        aem_reporter.report_analysis(
+            question=payload.question,
+            latency_ms=elapsed,
+            sql=result.get("sql", ""),
+            mode=result.get("mode", "local"),
+            status="ERROR",
+            error_message=result.get("error"),
+        )
         raise HTTPException(status_code=400, detail=result.get("error", "分析失败"))
 
     monitor.record_call_log(
         db, log_type="analysis", endpoint="/api/analysis/query", latency_ms=elapsed,
         agent_type="analysis", user_id=current_user["user_id"], status="success",
         mode=result.get("mode", "local"), query_preview=payload.question,
+    )
+    aem_reporter.report_analysis(
+        question=payload.question,
+        latency_ms=elapsed,
+        sql=result.get("sql", ""),
+        row_count=int(result.get("row_count", 0)),
+        answer=result.get("answer", ""),
+        report=result.get("report", ""),
+        mode=result.get("mode", "local"),
     )
     return success_response(data={**result, "latency_ms": elapsed})
 
@@ -102,6 +123,15 @@ async def stream_analysis(
                     agent_type="analysis", user_id=current_user["user_id"], status="success",
                     mode=final_result.get("mode", "local"), query_preview=payload.question,
                 )
+                aem_reporter.report_analysis(
+                    question=payload.question,
+                    latency_ms=elapsed,
+                    sql=final_result.get("sql", ""),
+                    row_count=int(final_result.get("row_count", 0)),
+                    answer=final_result.get("answer", ""),
+                    report=final_result.get("report", ""),
+                    mode=final_result.get("mode", "local"),
+                )
                 yield _format_sse("done", {"mode": final_result.get("mode", "local"), "latency_ms": elapsed})
         except Exception as exc:
             logger.exception("流式数据分析异常")
@@ -110,6 +140,9 @@ async def stream_analysis(
                 db, log_type="analysis", endpoint="/api/analysis/stream", latency_ms=elapsed,
                 agent_type="analysis", user_id=current_user["user_id"], status="error",
                 query_preview=payload.question, error_message=str(exc),
+            )
+            aem_reporter.report_analysis(
+                question=payload.question, latency_ms=elapsed, status="ERROR", error_message=str(exc),
             )
             yield _format_sse("error", {"message": "数据分析失败，请稍后重试"})
 

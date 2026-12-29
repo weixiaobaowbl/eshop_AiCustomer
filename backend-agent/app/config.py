@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 200
     MEMORY_WINDOW_MESSAGES: int = 12
 
+    # AEM 智能体监控中台配置（AEM_URL 留空则不开启上报）
+    AEM_URL: str = ""
+    AEM_API_KEY: str = "aem-dev-api-key"
+    AEM_PROJECT_ID: str = ""
+    AEM_PROJECT_CODE: str = "eshop-data-center"
+    AEM_AGENT_VERSION: str = "v2.0.0"
+
     @property
     def database_url(self) -> str:
         if self.AGENT_DB_URL:
@@ -85,6 +92,11 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def aem_project_id_int(self) -> Optional[int]:
+        raw = self.AEM_PROJECT_ID.strip()
+        return int(raw) if raw.isdigit() else None
 
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"),

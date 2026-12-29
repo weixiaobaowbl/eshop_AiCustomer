@@ -65,6 +65,11 @@ INSERT INTO `users` VALUES ('28', 'user27', '$2b$12$lTgJB6rnCa2lAxvB86WEUOcccuiE
 INSERT INTO `users` VALUES ('29', 'user28', '$2b$12$lTgJB6rnCa2lAxvB86WEUOcccuiEXtb870K0E.xef8TV8V8d61Nki', 'user28@example.com', '13900000028', '何雪', null, 'user', 'active', '2026-10-23 15:21:34', '2026-10-23 15:49:44');
 INSERT INTO `users` VALUES ('30', 'user29', '$2b$12$lTgJB6rnCa2lAxvB86WEUOcccuiEXtb870K0E.xef8TV8V8d61Nki', 'user29@example.com', '13900000029', '高远', null, 'user', 'active', '2026-10-23 15:21:34', '2026-10-23 15:49:44');
 INSERT INTO `users` VALUES ('31', 'user30', '$2b$12$lTgJB6rnCa2lAxvB86WEUOcccuiEXtb870K0E.xef8TV8V8d61Nki', 'user30@example.com', '13900000030', '罗敏', null, 'user', 'active', '2026-10-23 15:21:34', '2026-10-23 15:49:44');
+INSERT INTO `users` VALUES ('32', 'ops_lead', '$2b$12$.SUfshzof3Fbmy/ONn1.deiizzs1TpUA/yV6b/KTG5GWa7D.NqXdi', 'ops_lead@zhitu.shop', '13910000001', '林晓峰（运营主管）', null, 'admin', 'active', '2026-10-25 09:00:00', '2026-12-28 10:00:00');
+INSERT INTO `users` VALUES ('33', 'cs_presales', '$2b$12$.SUfshzof3Fbmy/ONn1.deiizzs1TpUA/yV6b/KTG5GWa7D.NqXdi', 'cs_presales@zhitu.shop', '13910000002', '苏晴（售前主管）', null, 'admin', 'active', '2026-10-25 09:00:00', '2026-12-28 10:00:00');
+INSERT INTO `users` VALUES ('34', 'cs_aftersales', '$2b$12$.SUfshzof3Fbmy/ONn1.deiizzs1TpUA/yV6b/KTG5GWa7D.NqXdi', 'cs_aftersales@zhitu.shop', '13910000003', '周明轩（售后专员）', null, 'admin', 'active', '2026-10-25 09:00:00', '2026-12-28 10:00:00');
+INSERT INTO `users` VALUES ('35', 'tech_support', '$2b$12$.SUfshzof3Fbmy/ONn1.deiizzs1TpUA/yV6b/KTG5GWa7D.NqXdi', 'tech_support@zhitu.shop', '13910000004', '陈志远（技术支持）', null, 'admin', 'active', '2026-10-25 09:00:00', '2026-12-28 10:00:00');
+INSERT INTO `users` VALUES ('36', 'ops_intern', '$2b$12$.SUfshzof3Fbmy/ONn1.deiizzs1TpUA/yV6b/KTG5GWa7D.NqXdi', 'ops_intern@zhitu.shop', '13910000005', '吴思琪（运营专员）', null, 'user', 'active', '2026-10-25 09:00:00', '2026-12-28 10:00:00');
 
 -- ----------------------------
 -- Table structure for categories

@@ -404,3 +404,125 @@ def test_data_analysis_agent_and_tools(client: TestClient):
             if line.startswith("event:"):
                 stream_events.append(line[6:].strip())
     assert {"progress", "payload", "delta", "done"}.issubset(set(stream_events))
+
+
+def test_aem_telemetry_reporter_end_to_end():
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+    import time
+    from app.core.aem_telemetry import AEMTelemetryReporter
+
+    received = {"projects_created": [], "batches": [], "feedbacks": []}
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, status_code: int, payload: dict):
+            raw = json.dumps(payload).encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            self._send_json(200, {"code": 0, "data": []})
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            if self.path == "/api/v1/projects":
+                received["projects_created"].append(body)
+                self._send_json(201, {"code": 0, "data": {"id": 42, "code": body["code"]}})
+            elif self.path == "/api/v1/telemetry/traces/batch":
+                received["batches"].append((self.headers.get("X-AEM-API-Key"), body))
+                self._send_json(202, {"code": 0, "data": {"accepted": len(body["traces"])}})
+            elif self.path == "/api/v1/telemetry/feedback":
+                received["feedbacks"].append(body)
+                self._send_json(200, {"code": 0, "data": {"ok": True}})
+            else:
+                self._send_json(404, {})
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        reporter = AEMTelemetryReporter(
+            base_url=f"http://127.0.0.1:{port}",
+            api_key="test-key",
+            project_id=None,
+            project_code="eshop-data-center",
+            agent_version="v2.0.0",
+            batch_size=1,
+            flush_interval_sec=0.1,
+        )
+        tid = reporter.report_chat(
+            message="查一下订单 ORD001",
+            reply="订单已发货",
+            agent_type="aftersales",
+            mode="llm",
+            latency_ms=320,
+            conversation_id=10,
+            conversation_no="CONV-10",
+            routing={"intent": "aftersales", "confidence": 0.96},
+            sources=[{"document_name": "物流说明.md"}],
+            tool_calls=[{"tool_name": "query_orders", "args": {"order_no": "ORD001"}, "success": True, "data": {"status": "shipped"}}],
+        )
+        reporter.report_analysis(
+            question="近7天销售额",
+            latency_ms=210,
+            sql="SELECT COUNT(*) FROM orders",
+            row_count=3,
+            answer="共3条",
+            report="### 结论",
+            mode="local",
+        )
+        reporter.report_feedback(conversation_id=10, satisfaction_rating=1)
+        time.sleep(0.5)
+        reporter.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert len(received["projects_created"]) == 1
+    assert received["projects_created"][0]["code"] == "eshop-data-center"
+    all_traces = [t for _, b in received["batches"] for t in b["traces"]]
+    assert len(all_traces) == 2
+    assert all_traces[0]["project_id"] == 42
+    assert all_traces[0]["agent_version"] == "v2.0.0/aftersales"
+    assert [s["span_type"] for s in all_traces[0]["spans"]] == ["router", "retrieval", "tool", "llm"]
+    assert all_traces[1]["agent_version"] == "v2.0.0/analysis"
+    assert received["batches"][0][0] == "test-key"
+    assert len(received["feedbacks"]) == 1
+    assert received["feedbacks"][0]["trace_id"] == tid
+    assert received["feedbacks"][0]["feedback"] == "down"
+
+
+def test_analysis_agent_in_list_and_aem_invoke_contract(client: TestClient):
+    admin_headers = {"Authorization": f"Bearer {_make_token(user_id=1, username='admin')}"}
+
+    agents_list = client.get("/api/agents/list", headers=admin_headers).json()["data"]
+    agent_types = [a["type"] for a in agents_list]
+    assert {"presales", "aftersales", "techsupport", "analysis"}.issubset(set(agent_types))
+
+    upd = client.put("/api/agents/analysis", headers=admin_headers, json={"temperature": 0.4})
+    assert upd.status_code == 200
+    assert upd.json()["data"]["temperature"] == 0.4
+    assert client.post("/api/agents/analysis/reset", headers=admin_headers).status_code == 200
+
+    # AEM HTTP 协议评测入口鉴权与结构校验
+    unauth = client.post("/api/agents/aem/invoke", json={"user_input": "报错 code 123 怎么解决"})
+    assert unauth.status_code == 401
+
+    ok_resp = client.post(
+        "/api/agents/aem/invoke",
+        headers={"X-AEM-API-Key": settings.AEM_API_KEY},
+        json={"user_input": "报错 code 123 怎么排查"},
+    )
+    assert ok_resp.status_code == 200
+    payload = ok_resp.json()
+    assert "final_output" in payload and len(payload["final_output"]) > 0
+    assert isinstance(payload["spans"], list) and len(payload["spans"]) >= 2
+

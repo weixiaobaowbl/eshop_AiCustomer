@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import * as echarts from 'echarts'
 import markdownit from 'markdown-it'
@@ -16,27 +17,24 @@ import router from './router'
 
 import './style.css'
 
-// 创建 Vue 应用
 const app = createApp(App)
 
-// 使用 Pinia 状态管理
+// 全局注册 Element Plus 图标，确保字符串形式的 prefix-icon / icon 正常显示
+for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+  app.component(key, component)
+}
+
 app.use(createPinia())
-
-// 使用 Vue Router
 app.use(router)
-
-// 使用 Element Plus
 app.use(ElementPlus, {
   locale: zhCn,
   size: 'default'
 })
 
-// 全局注册 ECharts
 app.config.globalProperties.$echarts = echarts
 
-// 全局注册 Markdown-it
 const md = markdownit({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true,
   highlight: function (str, lang) {
@@ -50,5 +48,4 @@ const md = markdownit({
 })
 app.config.globalProperties.$md = md
 
-// 挂载应用
 app.mount('#app')

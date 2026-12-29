@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import monitor
+from app.core.aem_telemetry import aem_reporter
 from app.core.rag_engine import rag_engine
 from app.database import get_db
 from app.utils.auth import get_current_admin_user
@@ -220,6 +221,14 @@ async def ask_knowledge_base(payload: RAGAskRequest, db: Session = Depends(get_d
         monitor.record_call_log(
             db, log_type="rag", endpoint="/api/knowledge/ask", latency_ms=elapsed,
             mode=result["mode"], sources_count=len(result["sources"]), query_preview=payload.query,
+        )
+        aem_reporter.report_chat(
+            message=payload.query,
+            reply=result["answer"],
+            agent_type="rag",
+            mode=result["mode"],
+            latency_ms=elapsed,
+            sources=result.get("sources"),
         )
         return success_response(data=result)
     except KeyError as exc:

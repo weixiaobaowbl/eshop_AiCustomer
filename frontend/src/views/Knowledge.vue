@@ -4,11 +4,10 @@
     <div v-if="currentView === 'list'">
       <div class="page-header">
         <div class="header-left">
-          <el-button @click="$router.push('/')" icon="ArrowLeft">返回首页</el-button>
-          <h2>📚 知识库管理</h2>
+          <h2>知识库管理</h2>
         </div>
         <div class="header-actions">
-          <el-button type="success" @click="openTestDialog(null)">全局检索 / 问答</el-button>
+          <el-button type="success" plain @click="openTestDialog(null)">向量检索调试</el-button>
           <el-button type="primary" @click="openKbDialog()">新建知识库</el-button>
         </div>
       </div>
@@ -42,7 +41,7 @@
 
           <div class="card-footer">
             <el-button type="primary" size="small" @click="viewDocuments(kb)">查看文档</el-button>
-            <el-button type="success" size="small" @click="openTestDialog(kb)">检索/问答</el-button>
+            <el-button type="success" size="small" plain @click="openTestDialog(kb)">检索调试</el-button>
             <el-button size="small" @click="openKbDialog(kb)">编辑</el-button>
             <el-button type="danger" size="small" plain @click="handleDeleteKb(kb)">删除</el-button>
           </div>

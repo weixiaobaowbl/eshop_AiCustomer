@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import memory_manager
+from app.core.aem_telemetry import aem_reporter
 from app.database import ConversationMessage, get_db
 from app.utils.auth import get_current_user
 from app.utils.response import success_response
@@ -97,6 +98,8 @@ def update_conversation(
     conv.updated_at = datetime.now()
     db.commit()
     db.refresh(conv)
+    if payload.satisfaction_rating is not None:
+        aem_reporter.report_feedback(conv.id, payload.satisfaction_rating)
     return success_response(data=memory_manager.serialize_conversation(conv), message="会话更新成功")
 
 

@@ -2,8 +2,7 @@
   <div class="dashboard-page" v-loading="loading">
     <div class="page-header">
       <div class="header-left">
-        <el-button @click="$router.push('/')" icon="ArrowLeft">返回首页</el-button>
-        <h2>📊 Agent 系统监控面板</h2>
+        <h2>Agent 系统监控面板</h2>
       </div>
       <div class="header-actions">
         <el-button type="success" @click="handleExport">导出统计报表 (CSV)</el-button>

@@ -2,7 +2,6 @@
   <div class="analysis-page">
     <div class="page-header">
       <div class="header-left">
-        <el-button @click="$router.push('/')">返回首页</el-button>
         <div>
           <h2>电商数据分析 Agent</h2>
           <span class="subtitle">自然语言转只读 SQL · 自动统计洞察 · ECharts 可视化 · Markdown 报告</span>
@@ -114,10 +113,11 @@ onMounted(() => {
 
 <style scoped>
 .analysis-page {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding: 20px;
-  height: 100vh;
+  height: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

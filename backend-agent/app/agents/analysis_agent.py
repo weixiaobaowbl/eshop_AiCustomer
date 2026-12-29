@@ -6,6 +6,7 @@ ECharts 自动图表配置、结构化 Markdown 报告生成与多轮追问上�
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
+from app.core.agent_config import agent_config_store
 from app.core.llm_client import llm_client
 from app.core.schema_descriptions import SCHEMA_DESCRIPTIONS
 from app.tools.analysis_tools import (
@@ -30,6 +31,14 @@ class DataAnalysisAgent:
         question: str,
         history: Optional[List[Dict[str, str]]] = None,
     ) -> Dict[str, Any]:
+        cfg = agent_config_store.get("analysis")
+        if not cfg.get("enabled", True):
+            return {
+                "success": False,
+                "error": f"{cfg['name']} 当前已停用，请在 Agent 管理页面启用后再试",
+                "sql": "",
+                "mode": "disabled",
+            }
         sql_res, sql_mode = await self._generate_and_execute_sql(db, question, history or [])
         if not sql_res["success"]:
             return {
@@ -70,6 +79,10 @@ class DataAnalysisAgent:
         history: Optional[List[Dict[str, str]]] = None,
     ) -> AsyncIterator[dict]:
         """SSE 流式分析：分阶段推送进度、查询结果与图表，再流式输出 Markdown 分析报告"""
+        cfg = agent_config_store.get("analysis")
+        if not cfg.get("enabled", True):
+            yield {"event": "error", "data": {"message": f"{cfg['name']} 当前已停用，请在 Agent 管理页面启用后再试"}}
+            return
         yield {"event": "progress", "data": {"step": "sql", "message": "正在理解问题并生成 SQL 查询..."}}
         sql_res, sql_mode = await self._generate_and_execute_sql(db, question, history or [])
         if not sql_res["success"]:
@@ -103,9 +116,12 @@ class DataAnalysisAgent:
             try:
                 prompt = report_generator.build_prompt(question, sql_res["sql"], data, trend, correlation)
                 async for piece in llm_client.stream_chat(
-                    [{"role": "system", "content": "你是严谨的电商数据分析师。"}, {"role": "user", "content": prompt}],
-                    temperature=0.3,
-                    max_tokens=1200,
+                    [
+                        {"role": "system", "content": cfg.get("system_prompt") or "你是严谨的电商数据分析师。"},
+                        {"role": "user", "content": prompt},
+                    ],
+                    temperature=float(cfg.get("temperature", 0.2)),
+                    max_tokens=int(cfg.get("max_tokens", 1200)),
                 ):
                     report_text += piece
                     yield {"event": "delta", "data": {"text": piece}}

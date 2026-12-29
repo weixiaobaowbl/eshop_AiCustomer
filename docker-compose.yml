@@ -83,6 +83,13 @@ services:
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-v3}
+      AEM_URL: ${AEM_URL:-http://host.docker.internal:8081}
+      AEM_API_KEY: ${AEM_API_KEY:-aem-dev-api-key}
+      AEM_PROJECT_ID: ${AEM_PROJECT_ID:-}
+      AEM_PROJECT_CODE: ${AEM_PROJECT_CODE:-eshop-data-center}
+      AEM_AGENT_VERSION: ${AEM_AGENT_VERSION:-v2.0.0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./knowledge_base:/app/knowledge_base
       - eshop_chroma_data:/app/chroma_db

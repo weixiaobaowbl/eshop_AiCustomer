@@ -90,6 +90,28 @@ def load_history_for_llm(
     return history
 
 
+def _format_reply_with_citations(reply: str, sources: Optional[List[dict]]) -> str:
+    """将知识库引用出处固化进落库消息，确保刷新页面及客服对话管理页均可溯源查看"""
+    text = (reply or "").strip()
+    if not sources or "参考出处：" in text:
+        return text
+
+    seen = set()
+    refs = []
+    for src in sources:
+        doc = src.get("document_name")
+        if not doc or doc in seen:
+            continue
+        seen.add(doc)
+        kb = src.get("knowledge_base_name") or src.get("knowledge_base_id") or "知识库"
+        score = src.get("score")
+        pct = f" · 相关度 {int(round(float(score) * 100))}%" if score is not None else ""
+        refs.append(f"《{doc}》（{kb}{pct}）")
+    if not refs:
+        return text
+    return f"{text}\n\n---\n📚 参考出处：{'、'.join(refs)}"
+
+
 def append_turn(
     db: Session,
     conversation: CustomerConversation,
@@ -106,11 +128,15 @@ def append_turn(
         message_type="text",
         created_at=now,
     )
+    persisted_reply = _format_reply_with_citations(
+        agent_result.get("reply", ""),
+        agent_result.get("sources"),
+    )
     agent_msg = ConversationMessage(
         conversation_id=conversation.id,
         sender_type="agent",
         sender_name=agent_result.get("agent_name", "智能客服"),
-        message_content=agent_result.get("reply", ""),
+        message_content=persisted_reply,
         message_type="text",
         created_at=now,
     )

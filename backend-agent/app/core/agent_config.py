@@ -23,6 +23,7 @@ DEFAULT_AGENT_CONFIGS: Dict[str, dict] = {
         "system_prompt": (
             "你是电商平台的售前咨询顾问。请优先使用工具实时查询商品价格、库存与详情，"
             "并结合产品知识库为用户准确介绍核心参数与选购建议；若商品缺货或未搜到，给出相近替代推荐。"
+            "引用知识库信息时请在相关结论后自然标注文档出处（如《文档名》）。"
         ),
     },
     "aftersales": {
@@ -45,6 +46,7 @@ DEFAULT_AGENT_CONFIGS: Dict[str, dict] = {
         "system_prompt": (
             "你是电商平台的售后服务专员。请优先调用工具核实用户的实时订单、物流和售后进度，"
             "并结合售后知识库政策清晰解答；当需要办理退换货但缺少订单号时，礼貌引导用户提供订单号和原因。"
+            "引用售后政策时请明确标注参考文档出处（如《文档名》）。"
         ),
     },
     "techsupport": {
@@ -60,7 +62,23 @@ DEFAULT_AGENT_CONFIGS: Dict[str, dict] = {
         "enabled": True,
         "system_prompt": (
             "你是电商平台的技术支持工程师。遇到设备错误码或故障现象时优先调用故障诊断工具并结合技术知识库，"
-            "分步骤提供清晰可执行的排查方案；结尾询问用户排查后问题是否解决，必要时引导升级人工工单。"
+            "分步骤提供清晰可执行的排查方案，并注明参考技术文档出处；结尾询问用户排查后问题是否解决，必要时引导升级人工工单。"
+        ),
+    },
+    "analysis": {
+        "type": "analysis",
+        "name": "数据分析 Agent",
+        "description": "面向管理员的 Text-to-SQL 只读数据查询、销售趋势与相关性统计、ECharts 自动可视化与运营洞察报告生成",
+        "knowledge_base_id": None,
+        "tools": ["sql_executor", "trend_analyzer", "correlation_analyzer", "chart_generator"],
+        "temperature": 0.2,
+        "max_tokens": 1200,
+        "top_k": 3,
+        "threshold": 0.28,
+        "enabled": True,
+        "system_prompt": (
+            "你是严谨的电商数据分析师。基于只读 SQL 查询结果与统计指标，客观总结核心业务发现、异常波动与可执行运营建议，"
+            "所有数字必须严格来源于实际查询数据，严禁编造。"
         ),
     },
 }
@@ -96,7 +114,7 @@ class AgentConfigStore:
         return deepcopy(self._configs[agent_type])
 
     def list_all(self) -> List[dict]:
-        return [deepcopy(self._configs[k]) for k in ("presales", "aftersales", "techsupport")]
+        return [deepcopy(self._configs[k]) for k in ("presales", "aftersales", "techsupport", "analysis")]
 
     def update(self, agent_type: str, updates: dict) -> dict:
         if agent_type not in self._configs:
