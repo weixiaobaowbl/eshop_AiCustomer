@@ -71,4 +71,12 @@ router.beforeEach((to) => {
   }
 })
 
+// 前端重新发版后若旧标签页尝试加载已被替换的懒加载 chunk，自动刷新加载新版本
+router.onError((error, to) => {
+  const msg = String(error?.message || '')
+  if (msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed')) {
+    window.location.assign(to.fullPath)
+  }
+})
+
 export default router

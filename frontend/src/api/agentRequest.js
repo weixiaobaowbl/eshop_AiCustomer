@@ -39,6 +39,7 @@ agentRequest.interceptors.response.use(
     if (error.response?.status === 401) {
       ElMessage.error(detail || '登录状态已失效，请重新登录')
       localStorage.removeItem('token')
+      localStorage.removeItem('userInfo')
       window.location.href = '/login'
     } else if (detail) {
       ElMessage.error(detail)

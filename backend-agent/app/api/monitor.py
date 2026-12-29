@@ -21,7 +21,7 @@ def get_overview(db: Session = Depends(get_db)):
 
 @router.get("/logs", summary="分页查询调用与错误日志")
 def get_logs(
-    log_type: Optional[str] = Query(None, pattern="^(chat|rag|intent|test|analysis)$"),
+    log_type: Optional[str] = Query(None, pattern="^(chat|rag|intent|test|analysis|eval)$"),
     status: Optional[str] = Query(None, pattern="^(success|error)$"),
     agent_type: Optional[str] = Query(None),
     page: int = Query(1, ge=1),

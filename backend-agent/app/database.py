@@ -2,6 +2,7 @@
 数据库连接与客服对话 / 监控日志 ORM 模型
 与电商平台共用 shop 库的 customer_conversations / conversation_messages 表，并扩展 agent_call_logs 表
 """
+import time
 from datetime import datetime
 from pathlib import Path
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, create_engine, text
@@ -90,19 +91,31 @@ def _build_engine(db_url: str):
 
 
 def _init_engine():
-    """优先连接配置数据库；MySQL 不可用时降级到本地 SQLite 以便服务仍可启动"""
+    """连接配置数据库（带启动重试，避免宿主机重启时 MySQL 尚未就绪）；仅本地调试模式允许降级 SQLite"""
     primary_url = settings.database_url
     eng = _build_engine(primary_url)
-    try:
-        with eng.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return eng
-    except Exception as exc:
+    max_attempts = 15 if not primary_url.startswith("sqlite") else 1
+    last_exc: Exception | None = None
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with eng.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return eng
+        except Exception as exc:
+            last_exc = exc
+            if attempt < max_attempts:
+                print(f"[WARN] Waiting for primary DB ({attempt}/{max_attempts}): {exc}")
+                time.sleep(2)
+
+    if settings.DEBUG:
         fallback_path = Path(__file__).resolve().parents[1] / "agent_local.db"
-        print(f"[WARN] Primary DB unavailable ({exc}), falling back to SQLite: {fallback_path}")
+        print(f"[WARN] Primary DB unavailable ({last_exc}), falling back to SQLite: {fallback_path}")
         fallback_eng = _build_engine(f"sqlite:///{fallback_path}")
         Base.metadata.create_all(bind=fallback_eng)
         return fallback_eng
+
+    raise RuntimeError(f"Primary DB unavailable after {max_attempts} attempts: {last_exc}")
 
 
 engine = _init_engine()

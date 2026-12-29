@@ -500,6 +500,27 @@ def test_aem_telemetry_reporter_end_to_end():
     assert received["feedbacks"][0]["feedback"] == "down"
 
 
+def test_aem_eval_http_contract_endpoint(client: TestClient):
+    # 缺少或错误 API Key 应返回 401
+    unauth = client.post("/api/agents/aem/invoke", json={"user_input": "降压线多少钱？"})
+    assert unauth.status_code == 401
+
+    resp = client.post(
+        "/api/agents/aem/invoke",
+        headers={"X-AEM-API-Key": settings.AEM_API_KEY},
+        json={
+            "user_input": "我的行车记录仪报错 code 123 怎么解决？",
+            "history": [{"role": "human", "content": "你好"}, {"role": "ai", "content": "您好"}],
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "123" in data["final_output"]
+    assert data["agent_type"] == "techsupport"
+    span_types = [s["span_type"] for s in data["spans"]]
+    assert "router" in span_types and "llm" in span_types
+
+
 def test_analysis_agent_in_list_and_aem_invoke_contract(client: TestClient):
     admin_headers = {"Authorization": f"Bearer {_make_token(user_id=1, username='admin')}"}
 

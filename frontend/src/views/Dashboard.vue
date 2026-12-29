@@ -86,6 +86,7 @@
               <el-option label="意图识别 (intent)" value="intent" />
               <el-option label="Agent 调试 (test)" value="test" />
               <el-option label="数据分析 (analysis)" value="analysis" />
+              <el-option label="AEM 评测 (eval)" value="eval" />
             </el-select>
             <el-select v-model="filters.status" clearable placeholder="状态" size="small" style="width: 110px" @change="loadLogs(1)">
               <el-option label="成功" value="success" />
