@@ -271,7 +271,7 @@ class BaseAgent:
 
         user_prompt = message
         if sources:
-            kb_lines = [f"- [{s['document_name']}] {s['content'][:500]}" for s in sources]
+            kb_lines = [f"- [{s['document_name']}] {s['content']}" for s in sources]
             user_prompt = (
                 "【知识库参考资料】（请在回答中明确引用参考文档出处，例如《文档名》）\n"
                 + "\n".join(kb_lines)

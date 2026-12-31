@@ -254,7 +254,7 @@ async def diagnose_fault(
             {
                 "document": h["document_name"],
                 "score": h["score"],
-                "content": h["content"][:500],
+                "content": h["content"],
             }
             for h in hits
         ],
